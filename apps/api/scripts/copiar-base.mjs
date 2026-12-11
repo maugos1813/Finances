@@ -33,7 +33,8 @@ function askHidden(question) {
           stdin.pause();
           stdin.off("data", onData);
           process.stdout.write(`  (${value.length} caracteres)\n`);
-          return resolve(value.trim());
+          // Quita marcas de "pegado" que algunas terminales agregan
+          return resolve(value.replace(/\u001b\[20[01]~/g, "").trim());
         }
         if (ch === "\u0003") process.exit(130); // Ctrl+C
         if (ch === "\u007f") value = value.slice(0, -1);
@@ -57,7 +58,13 @@ async function main() {
   let source = process.env.ORIGEN_URL || (await askHidden("Pega la URL de ORIGEN (Render, External Database URL): "));
   let target = process.env.DESTINO_URL || (await askHidden("Pega la URL de DESTINO (Neon): "));
   for (const [name, url] of [["origen", source], ["destino", target]]) {
-    if (!/^postgres(ql)?:\/\//.test(url) || !hostOf(url)) throw new Error(`La URL de ${name} no parece válida (debe empezar con postgresql://)`);
+    if ((url.match(/postgres(ql)?:\/\//g) ?? []).length > 1)
+      throw new Error(`En la URL de ${name} quedó pegada más de una vez. Pégala una sola vez y presiona Enter (no se ve mientras pegas).`);
+    if (!/^postgres(ql)?:\/\//.test(url) || !hostOf(url))
+      throw new Error(
+        `La URL de ${name} no parece válida: tiene ${url.length} caracteres y empieza con "${url.slice(0, 4)}…". ` +
+          `Debe empezar con postgresql:// y medir más de 60 caracteres.`,
+      );
   }
   if (source === target) throw new Error("El origen y el destino son la misma base");
   // Bases en la nube (Render, Neon) exigen SSL; la URL externa de Render no lo indica.
@@ -66,6 +73,14 @@ async function main() {
     if (!["localhost", "127.0.0.1"].includes(u.hostname) && !u.searchParams.has("sslmode")) u.searchParams.set("sslmode", "require");
     return u.toString();
   };
+  secrets = [source, target].flatMap((u) => {
+    try {
+      const x = new URL(u);
+      return [x.password, decodeURIComponent(x.password)];
+    } catch {
+      return [];
+    }
+  });
   source = withSsl(source);
   target = withSsl(target);
   console.log(`Origen:  ${hostOf(source)}`);
@@ -133,7 +148,11 @@ async function main() {
   console.log("\n✓ Listo: todos los datos se copiaron y los conteos coinciden.\n");
 }
 
+let secrets = [];
 main().catch((e) => {
-  console.error(`\n✗ ${e.message}\n`);
+  // Nunca mostrar contraseñas en los errores
+  let msg = String(e.message || e.code || e.errors?.[0]?.message || e).replace(/postgres(ql)?:\/\/[^\s"']*/g, "postgresql://***");
+  for (const s of secrets) if (s) msg = msg.split(s).join("***");
+  console.error(`\n✗ ${msg}\n`);
   process.exit(1);
 });
