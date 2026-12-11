@@ -5,7 +5,7 @@ services:
     name: finanzas
     runtime: node
     plan: free
-    region: oregon
+    region: frankfurt
     buildCommand: corepack enable && NODE_ENV=development pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     healthCheckPath: /api/health
@@ -38,5 +38,5 @@ databases:
     # OJO: la base de datos gratis de Render expira a los 30 días.
     # Para datos reales usa "basic-256mb" (pagado) o una base externa (p. ej. Neon) en DATABASE_URL.
     plan: free
-    region: oregon
+    region: frankfurt
     databaseName: finanzas
