@@ -11,7 +11,7 @@ y después con **Face ID / huella** (passkeys / WebAuthn).
 |---|---|
 | Monorepo | pnpm workspaces (`apps/api`, `apps/web`) |
 | API REST (CRUD) | Node.js 22 + Express 5 + TypeScript |
-| Base de datos | PostgreSQL + Prisma 7 |
+| Base de datos | PostgreSQL en Neon + Prisma 7 |
 | Comprobantes | Cloudflare R2 (API S3) |
 | Frontend | Vite + React 19 + Tailwind 4 + Axios |
 | Face ID / huella | WebAuthn con SimpleWebAuthn |
@@ -99,3 +99,18 @@ Todas las rutas (salvo auth) requieren sesión (cookie httpOnly). Montos = enter
 
 ### 3. En el iPhone / Android
 Abre la URL → Compartir → **Agregar a pantalla de inicio**. Se abre como app, sin barra del navegador.
+
+## Base de datos en Neon
+
+Producción usa un PostgreSQL gratis de Neon (región Frankfurt). En Render, `DATABASE_URL` tiene
+la cadena de conexión **directa** de Neon (con "Connection pooling" desactivado), y las migraciones
+corren solas en cada build.
+
+Para copiar los datos de una base a otra (por ejemplo, para mudarse de proveedor):
+
+```bash
+cd apps/api && node scripts/copiar-base.mjs
+```
+
+Pide las dos URLs sin mostrarlas, crea las tablas en el destino, copia todo y compara los conteos.
+No toca la base de origen y no copia nada si el destino ya tiene datos.

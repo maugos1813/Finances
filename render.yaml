@@ -1,4 +1,4 @@
-# Render Blueprint: un solo servicio web (API + frontend) + PostgreSQL.
+# Render Blueprint: un solo servicio web (API + frontend). La base de datos está en Neon.
 # En Render: New → Blueprint → elige este repositorio.
 services:
   - type: web
@@ -16,10 +16,10 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
+      # PostgreSQL en Neon (Frankfurt), conexión directa (sin pooling).
+      # El valor se pega a mano en Render → finanzas → Environment.
       - key: DATABASE_URL
-        fromDatabase:
-          name: finanzas-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: SESSION_HOURS
@@ -38,10 +38,3 @@ services:
       - key: R2_BUCKET
         sync: false
 
-databases:
-  - name: finanzas-db
-    # OJO: la base de datos gratis de Render expira a los 30 días.
-    # Para datos reales usa "basic-256mb" (pagado) o una base externa (p. ej. Neon) en DATABASE_URL.
-    plan: free
-    region: frankfurt
-    databaseName: finanzas
