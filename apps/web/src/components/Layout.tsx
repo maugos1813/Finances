@@ -1,0 +1,59 @@
+import { NavLink, Outlet } from "react-router";
+import { useApp } from "../lib/app";
+import { currentMonth, monthLabel, shiftMonth } from "../lib/dates";
+import { Icon } from "./ui";
+
+const tabs = [
+  { to: "/", label: "Inicio", icon: "home" },
+  { to: "/ingresos", label: "Ingresos", icon: "in" },
+  { to: "/gastos", label: "Gastos", icon: "out" },
+  { to: "/ajustes", label: "Ajustes", icon: "gear" },
+];
+
+export function Layout() {
+  const { month, setMonth, hidden, toggleHidden } = useApp();
+  const isCurrent = month === currentMonth();
+  return (
+    <div className="mx-auto min-h-dvh max-w-md pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-zinc-50/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 backdrop-blur dark:bg-zinc-950/85">
+        <div className="flex items-center">
+          <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mes anterior">
+            <Icon name="left" />
+          </button>
+          <button className="min-w-36 text-center font-semibold" onClick={() => setMonth(currentMonth())} title="Ir al mes actual">
+            {monthLabel(month)}
+            {!isCurrent && <span className="block text-[11px] font-normal text-zinc-400">toca para volver a hoy</span>}
+          </button>
+          <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mes siguiente">
+            <Icon name="right" />
+          </button>
+        </div>
+        <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={toggleHidden} aria-label={hidden ? "Mostrar montos" : "Ocultar montos"}>
+          <Icon name={hidden ? "eyeOff" : "eye"} />
+        </button>
+      </header>
+
+      <main className="px-4 pt-2">
+        <Outlet />
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
+        <div className="mx-auto grid max-w-md grid-cols-4">
+          {tabs.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.to === "/"}
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition ${isActive ? "text-zinc-900 dark:text-white" : "text-zinc-400"}`
+              }
+            >
+              <Icon name={t.icon} className="size-[22px]" />
+              {t.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}

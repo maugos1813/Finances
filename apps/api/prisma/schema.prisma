@@ -1,0 +1,94 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Todos los montos se guardan como enteros en la unidad mínima de la moneda
+/// (pesos para CLP, centavos para USD) para evitar errores de redondeo.
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String?
+  currency     String    @default("CLP")
+  /// Porcentaje de diezmo en puntos base: 1000 = 10%
+  titheRate    Int       @default(1000)
+  createdAt    DateTime  @default(now())
+  passkeys     Passkey[]
+  incomes      Income[]
+  tithes       Tithe[]
+  expenses     Expense[]
+}
+
+/// Credencial biométrica (Face ID / huella) registrada vía WebAuthn.
+model Passkey {
+  id         String    @id // credential id (base64url)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    Int       @default(0)
+  transports String[]
+  deviceName String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+model Income {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  source    String
+  date      DateTime @db.Date
+  /// % de diezmo vigente cuando se creó (no cambia si cambias el ajuste después)
+  titheRate Int
+  note      String?
+  createdAt DateTime @default(now())
+  tithes    Tithe[]
+
+  @@index([userId, date])
+}
+
+enum TitheKind {
+  BASE
+  AJUSTE
+}
+
+/// Cada ingreso tiene su propio diezmo. Si editas un ingreso cuyo diezmo ya
+/// pagaste, la diferencia se registra como un diezmo de AJUSTE aparte.
+model Tithe {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomeId   String
+  income     Income    @relation(fields: [incomeId], references: [id], onDelete: Cascade)
+  amount     Int
+  kind       TitheKind @default(BASE)
+  paid       Boolean   @default(false)
+  paidAt     DateTime?
+  receiptKey String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([incomeId])
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  category  String
+  note      String?
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+}

@@ -1,0 +1,38 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import "./index.css";
+import { AppProvider, useApp } from "./lib/app";
+import { Layout } from "./components/Layout";
+import { Login } from "./pages/Login";
+import { Home } from "./pages/Home";
+import { Incomes } from "./pages/Incomes";
+import { Expenses } from "./pages/Expenses";
+import { Settings } from "./pages/Settings";
+
+function Router() {
+  const { user, loading } = useApp();
+  if (loading) return <div className="min-h-dvh" />;
+  if (!user) return <Login />;
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="ingresos" element={<Incomes />} />
+        <Route path="gastos" element={<Expenses />} />
+        <Route path="ajustes" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <AppProvider>
+      <BrowserRouter>
+        <Router />
+      </BrowserRouter>
+    </AppProvider>
+  </StrictMode>,
+);
