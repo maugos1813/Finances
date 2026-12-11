@@ -27,6 +27,7 @@ model User {
   recurring    Recurring[]
   closes       MonthClose[]
   savings      SavingsEntry[]
+  goals        SavingsGoal[]
 }
 
 /// Credencial biométrica (Face ID / huella) registrada vía WebAuthn.
@@ -167,15 +168,38 @@ model MonthClose {
   @@unique([userId, month])
 }
 
+/// Movimiento de ahorro. Positivo = entra al ahorro, negativo = sale.
+/// - Con `month`: aporte o retiro que afecta el Disponible de ese mes.
+/// - Con `closeId`: sobrante enviado a ahorro al cerrar un mes.
+/// - Sin ninguno: traspaso entre metas / ahorro libre.
+/// Sin `goalId` el dinero está en el "ahorro libre".
 model SavingsEntry {
-  id        String      @id @default(cuid())
+  id        String       @id @default(cuid())
   userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   amount    Int
   note      String
   closeId   String?
-  close     MonthClose? @relation(fields: [closeId], references: [id], onDelete: Cascade)
-  createdAt DateTime    @default(now())
+  close     MonthClose?  @relation(fields: [closeId], references: [id], onDelete: Cascade)
+  month     String?
+  goalId    String?
+  goal      SavingsGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@index([userId, month])
+}
+
+/// Meta de ahorro (viaje, fondo de emergencia…). Si la borras, su saldo pasa al ahorro libre.
+model SavingsGoal {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  target    Int
+  deadline  DateTime?      @db.Date
+  createdAt DateTime       @default(now())
+  entries   SavingsEntry[]
 
   @@index([userId])
 }

@@ -94,7 +94,7 @@ export function Fab({ onClick, label }: { onClick: () => void; label: string }) 
   return (
     <button
       onClick={onClick}
-      className="btn btn-primary fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg shadow-zinc-900/20"
+      className="btn btn-primary fixed right-5 print:hidden bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg shadow-zinc-900/20"
     >
       <Icon name="plus" /> {label}
     </button>
@@ -133,6 +133,11 @@ const paths: Record<string, string> = {
   face: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1M15 9v1M12 9v4h-1M9 16c1.8 1.3 4.2 1.3 6 0",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   pie: "M12 3v9h9M12 3a9 9 0 1 0 9 9",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  piggy: "M5 11a7 5 0 0 1 13-2h2v4l-2 1-1 3h-3v-2h-4v2H7l-1-3a5 5 0 0 1-1-3ZM15 10h.01",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  download: "M12 4v11m0 0-4-4m4 4 4-4M5 20h14",
+  printer: "M7 8V4h10v4M5 8h14v8h-3v4H8v-4H5zM8 14h8",
   repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",

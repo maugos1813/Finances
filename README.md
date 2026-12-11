@@ -53,7 +53,11 @@ Todas las rutas (salvo auth) requieren sesión (cookie httpOnly). Montos = enter
 | POST | `/api/budgets/copy-previous` | Copiar el presupuesto del mes anterior |
 | GET / POST / PATCH / DELETE | `/api/recurring` | Gastos fijos (se registran solos el día indicado) |
 | POST / DELETE | `/api/months/:mes/close` | Cerrar mes (`CARRY`, `SAVE`, `NONE`) / reabrir |
-| GET | `/api/savings` | Ahorro acumulado |
+| GET | `/api/savings` | Ahorro total, ahorro libre, metas con progreso y movimientos |
+| POST / PATCH / DELETE | `/api/savings/goals` | Metas de ahorro (al borrar una, su saldo pasa al ahorro libre) |
+| POST | `/api/savings/move` | `deposit` (del mes al ahorro), `withdraw` (del ahorro al mes), `transfer` (entre metas) |
+| GET | `/api/history?year=AAAA` | Resumen anual por mes, gastos por categoría y todos los diezmos |
+| GET | `/api/export?year=AAAA` | Descarga CSV para Excel (`;` y decimales con coma) |
 | GET | `/api/alerts?month=AAAA-MM` | Avisos: diezmo pendiente, presupuesto al 80 %, cierre de mes, gastos fijos próximos |
 
 ## Reglas del diezmo
@@ -70,6 +74,12 @@ Todas las rutas (salvo auth) requieren sesión (cookie httpOnly). Montos = enter
 - **Gastos fijos:** arriendo, suscripciones… se registran solos el día indicado (1–28). Si borras uno generado, no se vuelve a crear ese mes.
 - **Cierre de mes:** pasas el sobrante al mes siguiente (sin diezmo: ya se separó), lo envías a ahorro, o solo cierras. Un mes cerrado queda en solo lectura (los diezmos se pueden seguir marcando). Se puede reabrir.
 - **Alertas** en Inicio: diezmo pendiente hace más de 7 días, categoría al 80 % o excedida, gastaste más de lo disponible, mes anterior sin cerrar y gastos fijos de los próximos 3 días.
+
+## Etapa 3: metas de ahorro, historial anual y exportar
+
+- **Ahorro y metas** (Más → Ahorro y metas): crea metas con monto y fecha límite opcional; la app te dice cuánto aportar por mes. Aportar desde el mes descuenta del Disponible; retirar lo devuelve. El sobrante de un cierre llega al "ahorro libre" y lo puedes mover a una meta.
+- **Historial anual** (Más → Historial anual): ingresos, diezmo, gastos y saldo mes a mes; gastos del año por categoría; todos los diezmos del año con su estado y comprobante.
+- **Exportar:** botón "Excel (CSV)" (todos los movimientos del año) y "PDF / Imprimir" (el historial en formato claro, listo para guardar como PDF).
 
 ## Desplegar
 

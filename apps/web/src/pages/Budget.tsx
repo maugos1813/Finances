@@ -38,8 +38,9 @@ export function Budget() {
                   ? "¡Todo tu dinero tiene un destino!"
                   : "Presupuestaste más de lo que tienes. Ajusta alguna categoría."}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+          <div className={`mt-3 grid gap-2 text-sm ${data.saved ? "grid-cols-3" : "grid-cols-2"}`}>
             <div><p className="text-xs text-zinc-500">Ingresos − diezmo</p><Money value={data.afterTithe} className="font-medium" /></div>
+            {data.saved !== 0 && <div><p className="text-xs text-zinc-500">Ahorrado</p><Money value={data.saved} className="font-medium" /></div>}
             <div><p className="text-xs text-zinc-500">Presupuestado</p><Money value={data.budgetTotal} className="font-medium" /></div>
           </div>
         </section>

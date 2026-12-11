@@ -55,13 +55,11 @@ monthsRouter.delete("/:month/close", async (req, res) => {
   const next = shiftMonth(month, 1);
   if (close.action === "CARRY" && (await isClosed(req.userId, next)))
     throw new HttpError(409, `Primero reabre ${monthName(next)}, que recibió el saldo de este mes`);
+  if (close.action === "SAVE") {
+    const free = await prisma.savingsEntry.aggregate({ where: { userId: req.userId, goalId: null }, _sum: { amount: true } });
+    if ((free._sum.amount ?? 0) < close.available)
+      throw new HttpError(409, "El ahorro de este cierre ya se movió a una meta. Devuélvelo al ahorro libre para poder reabrir.");
+  }
   await prisma.monthClose.delete({ where: { id: close.id } }); // borra en cascada el traspaso/ahorro
   res.status(204).end();
-});
-
-export const savingsRouter = Router();
-
-savingsRouter.get("/", async (req, res) => {
-  const entries = await prisma.savingsEntry.findMany({ where: { userId: req.userId }, orderBy: { createdAt: "desc" } });
-  res.json({ total: entries.reduce((s, e) => s + e.amount, 0), entries });
 });

@@ -53,6 +53,7 @@ function CloseBody({ month, onDone }: { month: string; onDone: () => void }) {
         <div><p className="text-xs text-zinc-500">Ingresos</p><Money value={data.income} className="font-medium" /></div>
         <div><p className="text-xs text-zinc-500">Diezmo separado</p><Money value={data.tithe.total} className="font-medium" /></div>
         <div><p className="text-xs text-zinc-500">Gastos</p><Money value={data.spent} className="font-medium" /></div>
+        {data.saved !== 0 && <div><p className="text-xs text-zinc-500">Ahorrado en el mes</p><Money value={data.saved} className="font-medium" /></div>}
         <div>
           <p className="text-xs text-zinc-500">{left >= 0 ? "Sobró" : "Faltó"}</p>
           <Money value={Math.abs(left)} className={`font-semibold ${left < 0 ? "text-red-600" : "text-emerald-600"}`} />

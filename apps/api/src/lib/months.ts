@@ -87,15 +87,17 @@ export async function ensureBudgets(userId: string, month: string) {
   });
 }
 
-/** Totales del mes. Disponible = ingresos − diezmo separado − gastos. */
+/** Totales del mes. Disponible = ingresos − diezmo separado − gastos − ahorrado en el mes. */
 export async function monthTotals(userId: string, month: string) {
   const range = rangeOf(month);
-  const [incomes, tithes, expenses, byCategory] = await Promise.all([
+  const [incomes, tithes, expenses, byCategory, savings] = await Promise.all([
     prisma.income.aggregate({ where: { userId, date: range }, _sum: { amount: true }, _count: true }),
     prisma.tithe.findMany({ where: { userId, income: { date: range } }, select: { amount: true, paid: true } }),
     prisma.expense.aggregate({ where: { userId, date: range }, _sum: { amount: true }, _count: true }),
     prisma.expense.groupBy({ by: ["category"], where: { userId, date: range }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } } }),
+    prisma.savingsEntry.aggregate({ where: { userId, month }, _sum: { amount: true } }),
   ]);
+  const saved = savings._sum.amount ?? 0;
   const income = incomes._sum.amount ?? 0;
   const spent = expenses._sum.amount ?? 0;
   const titheTotal = tithes.reduce((s, t) => s + t.amount, 0);
@@ -109,7 +111,9 @@ export async function monthTotals(userId: string, month: string) {
       paid: tithes.filter((t) => t.paid).reduce((s, t) => s + t.amount, 0),
       pending: tithes.filter((t) => !t.paid && t.amount > 0).reduce((s, t) => s + t.amount, 0),
     },
-    available: income - titheTotal - spent,
+    /// Aportes menos retiros de ahorro hechos durante este mes
+    saved,
+    available: income - titheTotal - spent - saved,
     byCategory: byCategory.map((c) => ({ category: c.category, amount: c._sum.amount ?? 0 })),
   };
 }

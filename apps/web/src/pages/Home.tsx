@@ -103,12 +103,18 @@ export function Home() {
         )}
       </Link>
 
-      {data && data.savingsTotal > 0 && (
-        <div className="card flex items-center justify-between p-4">
-          <p className="text-sm font-medium">Ahorro acumulado</p>
-          <Money value={data.savingsTotal} className="font-semibold text-emerald-600" />
+      <Link to="/ahorro" className="card flex items-center justify-between p-4">
+        <div>
+          <p className="text-sm font-medium">Ahorro y metas</p>
+          {data && data.saved !== 0 && (
+            <p className="text-xs text-zinc-500">
+              {data.saved > 0 ? "Apartaste " : "Retiraste "}
+              <Money value={Math.abs(data.saved)} /> este mes
+            </p>
+          )}
         </div>
-      )}
+        <Money value={data?.savingsTotal ?? 0} className="font-semibold text-emerald-600" />
+      </Link>
 
       {data && data.byCategory.length > 0 && (
         <section className="card p-4">

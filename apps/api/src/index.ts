@@ -17,7 +17,9 @@ import { expensesRouter } from "./routes/expenses.js";
 import { summaryRouter } from "./routes/summary.js";
 import { budgetsRouter } from "./routes/budgets.js";
 import { recurringRouter } from "./routes/recurring.js";
-import { monthsRouter, savingsRouter } from "./routes/months.js";
+import { monthsRouter } from "./routes/months.js";
+import { savingsRouter } from "./routes/savings.js";
+import { historyRouter, exportRouter } from "./routes/history.js";
 import { alertsRouter } from "./routes/alerts.js";
 
 const app = express();
@@ -48,6 +50,8 @@ app.use("/api/recurring", requireAuth, recurringRouter);
 app.use("/api/months", requireAuth, monthsRouter);
 app.use("/api/savings", requireAuth, savingsRouter);
 app.use("/api/alerts", requireAuth, alertsRouter);
+app.use("/api/history", requireAuth, historyRouter);
+app.use("/api/export", requireAuth, exportRouter);
 app.use("/api", (_req, _res) => {
   throw new HttpError(404, "Ruta no encontrada");
 });

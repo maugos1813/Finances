@@ -10,6 +10,8 @@ import { Incomes } from "./pages/Incomes";
 import { Expenses } from "./pages/Expenses";
 import { Settings } from "./pages/Settings";
 import { Budget } from "./pages/Budget";
+import { Savings } from "./pages/Savings";
+import { History } from "./pages/History";
 
 function Router() {
   const { user, loading } = useApp();
@@ -23,6 +25,8 @@ function Router() {
         <Route path="gastos" element={<Expenses />} />
         <Route path="presupuesto" element={<Budget />} />
         <Route path="ajustes" element={<Settings />} />
+        <Route path="ahorro" element={<Savings />} />
+        <Route path="historial" element={<History />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

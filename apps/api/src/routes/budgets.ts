@@ -29,13 +29,15 @@ budgetsRouter.get("/", async (req, res) => {
   }));
   const budgetTotal = items.reduce((s, i) => s + i.budget, 0);
   const afterTithe = totals.income - totals.tithe.total;
+  const saved = totals.saved;
 
   res.json({
     month,
     items,
     budgetTotal,
     afterTithe,
-    toAssign: afterTithe - budgetTotal,
+    saved,
+    toAssign: afterTithe - saved - budgetTotal,
     // Gasto en categorías sin presupuesto (no está cubierto por ningún sobre)
     unbudgetedSpent: items.filter((i) => i.budget === 0).reduce((s, i) => s + i.spent, 0),
   });

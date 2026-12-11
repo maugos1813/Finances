@@ -26,3 +26,12 @@
 @utility btn-ghost { @apply bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700; }
 
 @utility label { @apply mb-1.5 block text-xs font-medium tracking-wide text-zinc-500 uppercase; }
+
+/* Imprimir / Guardar como PDF: siempre en claro y sin adornos */
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  * { color: #111 !important; background-color: transparent !important; box-shadow: none !important; }
+  .card { border: 1px solid #ddd; break-inside: avoid; }
+  main { padding: 0 !important; }
+}

@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { useApp } from "../lib/app";
 import { currentMonth, monthLabel, shiftMonth } from "../lib/dates";
 import { Icon } from "./ui";
@@ -8,16 +8,18 @@ const tabs = [
   { to: "/ingresos", label: "Ingresos", icon: "in" },
   { to: "/gastos", label: "Gastos", icon: "out" },
   { to: "/presupuesto", label: "Presupuesto", icon: "pie" },
-  { to: "/ajustes", label: "Ajustes", icon: "gear" },
+  { to: "/ajustes", label: "Más", icon: "grid" },
 ];
 
 export function Layout() {
   const { month, setMonth, hidden, toggleHidden } = useApp();
+  const { pathname } = useLocation();
+  const monthless = ["/ajustes", "/ahorro", "/historial"].includes(pathname);
   const isCurrent = month === currentMonth();
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-[calc(6rem+env(safe-area-inset-bottom))]">
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-zinc-50/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 backdrop-blur dark:bg-zinc-950/85">
-        <div className="flex items-center">
+      <header className="sticky top-0 z-20 print:hidden flex items-center justify-between bg-zinc-50/85 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 backdrop-blur dark:bg-zinc-950/85">
+        <div className={`flex items-center ${monthless ? "invisible" : ""}`}>
           <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mes anterior">
             <Icon name="left" />
           </button>
@@ -38,7 +40,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
+      <nav className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-zinc-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {tabs.map((t) => (
             <NavLink

@@ -15,11 +15,27 @@ export type Summary = {
 };
 
 export type MonthClose = { action: "CARRY" | "SAVE" | "NONE"; available: number; closedAt: string };
-export type SummaryV2 = Summary & { budgetTotal: number; savingsTotal: number; closed: MonthClose | null };
+export type SummaryV2 = Summary & { saved: number; budgetTotal: number; savingsTotal: number; closed: MonthClose | null };
 export type BudgetItem = { category: string; budget: number; spent: number };
-export type Budgets = { month: string; items: BudgetItem[]; budgetTotal: number; afterTithe: number; toAssign: number; unbudgetedSpent: number };
+export type Budgets = { month: string; items: BudgetItem[]; budgetTotal: number; afterTithe: number; saved: number; toAssign: number; unbudgetedSpent: number };
 export type Recurring = { id: string; amount: number; category: string; note: string; dayOfMonth: number; active: boolean; startMonth: string };
 export type Alert = {
   id: string; level: "danger" | "warning" | "info"; title: string; text: string;
   amount?: number; link?: string; action?: { type: "close"; month: string };
+};
+
+export type Goal = { id: string; name: string; target: number; deadline: string | null; balance: number; monthlyNeeded: number | null };
+export type Savings = {
+  total: number; free: number; goals: Goal[];
+  entries: { id: string; amount: number; note: string; month: string | null; goal: string | null; createdAt: string; kind: "close" | "deposit" | "withdraw" | "transfer" }[];
+};
+export type HistoryMonth = {
+  month: string; income: number; spent: number; saved: number; available: number;
+  tithe: { total: number; paid: number; pending: number }; closed: "CARRY" | "SAVE" | "NONE" | null;
+};
+export type History = {
+  year: number; months: HistoryMonth[];
+  totals: { income: number; spent: number; saved: number; available: number; tithe: { total: number; paid: number; pending: number } };
+  byCategory: { category: string; amount: number }[];
+  tithes: { id: string; amount: number; kind: "BASE" | "AJUSTE"; paid: boolean; paidAt: string | null; hasReceipt: boolean; date: string; source: string }[];
 };

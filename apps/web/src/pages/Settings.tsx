@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { shortDate } from "../lib/dates";
@@ -58,7 +59,25 @@ export function Settings() {
 
   return (
     <div className="space-y-5">
-      <h1 className="px-1 pt-2 text-2xl font-semibold tracking-tight">Ajustes</h1>
+      <h1 className="px-1 pt-2 text-2xl font-semibold tracking-tight">Más</h1>
+
+      <nav className="card divide-y divide-zinc-100 dark:divide-zinc-800">
+        {[
+          { to: "/ahorro", icon: "piggy", title: "Ahorro y metas", text: "Aporta, retira y sigue tus metas" },
+          { to: "/historial", icon: "calendar", title: "Historial anual", text: "Resumen del año, diezmos y exportar" },
+        ].map((l) => (
+          <Link key={l.to} to={l.to} className="flex items-center gap-3 px-4 py-3.5">
+            <Icon name={l.icon} className="size-5 text-zinc-500" />
+            <div className="flex-1">
+              <p className="text-sm font-medium">{l.title}</p>
+              <p className="text-xs text-zinc-500">{l.text}</p>
+            </div>
+            <Icon name="right" className="size-4 text-zinc-400" />
+          </Link>
+        ))}
+      </nav>
+
+      <p className="px-1 pt-2 text-xs font-medium tracking-wide text-zinc-400 uppercase">Ajustes</p>
 
       <section className="card space-y-4 p-4">
         <p className="text-sm text-zinc-500">{user?.email}</p>
