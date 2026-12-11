@@ -54,12 +54,20 @@ const hostOf = (url) => {
 
 async function main() {
   console.log("\nCopiar datos de una base PostgreSQL a otra\n");
-  const source = process.env.ORIGEN_URL || (await askHidden("Pega la URL de ORIGEN (Render, External Database URL): "));
-  const target = process.env.DESTINO_URL || (await askHidden("Pega la URL de DESTINO (Neon): "));
+  let source = process.env.ORIGEN_URL || (await askHidden("Pega la URL de ORIGEN (Render, External Database URL): "));
+  let target = process.env.DESTINO_URL || (await askHidden("Pega la URL de DESTINO (Neon): "));
   for (const [name, url] of [["origen", source], ["destino", target]]) {
     if (!/^postgres(ql)?:\/\//.test(url) || !hostOf(url)) throw new Error(`La URL de ${name} no parece válida (debe empezar con postgresql://)`);
   }
   if (source === target) throw new Error("El origen y el destino son la misma base");
+  // Bases en la nube (Render, Neon) exigen SSL; la URL externa de Render no lo indica.
+  const withSsl = (url) => {
+    const u = new URL(url);
+    if (!["localhost", "127.0.0.1"].includes(u.hostname) && !u.searchParams.has("sslmode")) u.searchParams.set("sslmode", "require");
+    return u.toString();
+  };
+  source = withSsl(source);
+  target = withSsl(target);
   console.log(`Origen:  ${hostOf(source)}`);
   console.log(`Destino: ${hostOf(target)}\n`);
 
