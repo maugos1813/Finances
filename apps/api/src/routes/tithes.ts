@@ -56,6 +56,11 @@ tithesRouter.get("/:id/receipt", async (req, res) => {
   const tithe = await findTithe(req.userId, String(req.params.id));
   if (!tithe.receiptKey) throw new HttpError(404, "Sin comprobante");
   const url = await receiptUrl(tithe.receiptKey);
+  // La app de iPhone pide el enlace y lo abre en el navegador del sistema
+  if (req.query.format === "json") {
+    if (!url) throw new HttpError(503, "Comprobantes no disponibles");
+    return res.json({ url });
+  }
   if (url) return res.redirect(url);
   const ext = tithe.receiptKey.split(".").pop()!;
   res.type(ext === "pdf" ? "application/pdf" : ext).send(await readLocalReceipt(tithe.receiptKey));

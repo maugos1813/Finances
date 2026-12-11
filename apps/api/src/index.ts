@@ -33,8 +33,26 @@ app.use(
         "frame-src": ["'self'", "https://*.r2.cloudflarestorage.com"],
       },
     },
+    // La app de iPhone (otro origen) también lee las respuestas de la API
+    crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
 );
+// CORS solo para la app de iPhone (su WebView tiene origen capacitor://localhost).
+// Usa token "Bearer", no cookies, así que no hace falta permitir credenciales.
+const NATIVE_ORIGINS = new Set(["capacitor://localhost", "ionic://localhost"]);
+app.use("/api", (req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin && NATIVE_ORIGINS.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-App");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+    res.setHeader("Access-Control-Max-Age", "86400");
+    if (req.method === "OPTIONS") return res.status(204).end();
+  }
+  next();
+});
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 

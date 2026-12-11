@@ -114,3 +114,23 @@ cd apps/api && node scripts/copiar-base.mjs
 
 Pide las dos URLs sin mostrarlas, crea las tablas en el destino, copia todo y compara los conteos.
 No toca la base de origen y no copia nada si el destino ya tiene datos.
+
+## App de iPhone (Capacitor)
+
+La misma interfaz web, empaquetada como app nativa en `apps/web/ios` (Capacitor 9, Swift Package Manager).
+
+- **Sesión:** la app no usa cookies; la API le entrega un token (encabezado `X-App: ios`) que viaja como `Authorization: Bearer` y se guarda en el llavero.
+- **Face ID:** `POST /api/auth/devices` crea un token por iPhone; se guarda en el llavero protegido por Face ID y con él `POST /api/auth/devices/login` da una sesión nueva. Se desactiva en Más.
+- **Comprobantes:** se abren en el navegador del sistema; el CSV del año se comparte con el menú Compartir.
+- **Eliminar cuenta:** Más → Eliminar mi cuenta (`DELETE /api/auth/me`), obligatorio para el App Store.
+- **Política de privacidad:** `/privacidad` (URL pública para App Store Connect).
+
+Compilar (Capacitor CLI necesita **Node 24**):
+
+```bash
+cd apps/web && pnpm build:ios   # build web apuntando a Render + cap sync
+pnpm ios                        # abre Xcode
+```
+
+Para probar contra la API local desde un iPhone en la misma Wi-Fi:
+`VITE_API_URL=http://<nombre-de-tu-mac>.local:3000 pnpm exec vite build --mode ios && pnpm exec cap sync ios`.

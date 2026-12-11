@@ -119,6 +119,6 @@ passkeysRouter.post("/login/verify", limiter, async (req, res) => {
     where: { id: passkey.id },
     data: { counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date() },
   });
-  setSession(res, passkey.userId);
+  setSession(req, res, passkey.userId);
   res.json({ user: publicUser(passkey.user) });
 });

@@ -28,6 +28,21 @@ model User {
   closes       MonthClose[]
   savings      SavingsEntry[]
   goals        SavingsGoal[]
+  devices      Device[]
+}
+
+/// Un iPhone con Face ID activado: guarda (cifrado por Face ID) un token largo
+/// que sirve para pedir sesiones nuevas. Solo guardamos su hash.
+model Device {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  name       String
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// Credencial biométrica (Face ID / huella) registrada vía WebAuthn.

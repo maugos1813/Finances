@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { biometricLabel, canUseBiometrics, registerPasskey } from "../lib/passkeys";
+import { faceIdEnabled, isNative } from "../lib/native";
 import type { Alert, SummaryV2 } from "../lib/types";
 import { monthLabel } from "../lib/dates";
 import { ErrorText, Icon, Money, useAsync } from "../components/ui";
@@ -188,6 +189,7 @@ function BiometricBanner() {
     if (localStorage.getItem("finanzas.bioDismissed")) return;
     (async () => {
       if (!(await canUseBiometrics())) return;
+      if (isNative) return setShow(!faceIdEnabled());
       const { data } = await api.get("/passkeys");
       setShow(data.passkeys.length === 0);
     })().catch(() => {});

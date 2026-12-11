@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, errorMessage } from "../lib/api";
+import { openReceipt, shareYearCsv } from "../lib/files";
+import { isNative } from "../lib/native";
 import { monthLabel, shortDate } from "../lib/dates";
 import type { History as HistoryData } from "../lib/types";
 import { ErrorText, Icon, Money, useAsync } from "../components/ui";
@@ -20,14 +22,20 @@ export function History() {
       </div>
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
 
-      <div className="grid grid-cols-2 gap-2 print:hidden">
-        <a className="btn btn-ghost py-2.5 text-sm" href={`/api/export?year=${year}`} download>
-          <Icon name="download" className="size-4" /> Excel (CSV)
-        </a>
-        <button className="btn btn-ghost py-2.5 text-sm" onClick={() => window.print()}>
-          <Icon name="printer" className="size-4" /> PDF / Imprimir
+      {isNative ? (
+        <button className="btn btn-ghost w-full py-2.5 text-sm" onClick={() => shareYearCsv(year).catch(() => {})}>
+          <Icon name="download" className="size-4" /> Exportar a Excel (CSV)
         </button>
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 print:hidden">
+          <a className="btn btn-ghost py-2.5 text-sm" href={`/api/export?year=${year}`} download>
+            <Icon name="download" className="size-4" /> Excel (CSV)
+          </a>
+          <button className="btn btn-ghost py-2.5 text-sm" onClick={() => window.print()}>
+            <Icon name="printer" className="size-4" /> PDF / Imprimir
+          </button>
+        </div>
+      )}
 
       {t && (
         <section className="card grid grid-cols-2 gap-3 p-4 text-sm">
@@ -99,9 +107,9 @@ export function History() {
                 </div>
                 <div className="flex items-center gap-3">
                   {x.hasReceipt && (
-                    <a href={`/api/tithes/${x.id}/receipt`} target="_blank" rel="noreferrer" className="text-xs text-zinc-500 underline print:hidden">
+                    <button onClick={() => openReceipt(x.id).catch(() => {})} className="text-xs text-zinc-500 underline print:hidden">
                       comprobante
-                    </a>
+                    </button>
                   )}
                   <Money value={x.amount} className="text-sm font-medium" />
                 </div>

@@ -13,9 +13,17 @@ declare global {
   }
 }
 
-export function setSession(res: Response, userId: string) {
+/** La app de iPhone se identifica con este encabezado y usa el token en vez de la cookie. */
+export const isNativeApp = (req: Request) => req.get("X-App") === "ios";
+
+/**
+ * Inicia sesión. En la web, cookie httpOnly. En la app nativa la respuesta trae el token
+ * (no hay cookies entre el WebView y el servidor) y la app lo manda como "Bearer".
+ */
+export function setSession(req: Request, res: Response, userId: string): string | undefined {
   const maxAge = env.SESSION_HOURS * 3600 * 1000;
   const token = jwt.sign({ sub: userId }, env.JWT_SECRET, { expiresIn: env.SESSION_HOURS * 3600 });
+  if (isNativeApp(req)) return token;
   res.cookie(COOKIE, token, { httpOnly: true, secure: isProd, sameSite: "strict", maxAge, path: "/" });
 }
 
@@ -24,7 +32,8 @@ export function clearSession(res: Response) {
 }
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
-  const token = req.cookies?.[COOKIE];
+  const bearer = req.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+  const token = bearer ?? req.cookies?.[COOKIE];
   if (!token) throw new HttpError(401, "No has iniciado sesión");
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as { sub: string };

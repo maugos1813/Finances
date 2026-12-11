@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api, errorMessage } from "../lib/api";
+import { saveSession } from "../lib/native";
 import { useApp } from "../lib/app";
 import { biometricLabel, hasPasskeyHint, loginWithPasskey, supportsPasskeys } from "../lib/passkeys";
 import { ErrorText, Icon } from "../components/ui";
@@ -21,6 +23,7 @@ export function Login() {
     try {
       const { data } = await api.post(`/auth/${mode}`, { email, password, ...(mode === "register" && name ? { name } : {}) });
       localStorage.setItem("finanzas.known", "1");
+      if (data.token) await saveSession(data.token); // solo en la app de iPhone
       setUser(data.user);
     } catch (err) {
       setError(errorMessage(err));
@@ -90,6 +93,7 @@ export function Login() {
       <button className="mt-6 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>
         {mode === "login" ? "¿No tienes cuenta? Crear una" : "¿Ya tienes cuenta? Inicia sesión"}
       </button>
+      <Link to="/privacidad" className="mt-3 text-center text-xs text-zinc-400 underline">Política de privacidad</Link>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import "./index.css";
 import { AppProvider, useApp } from "./lib/app";
 import { Layout } from "./components/Layout";
@@ -12,9 +12,12 @@ import { Settings } from "./pages/Settings";
 import { Budget } from "./pages/Budget";
 import { Savings } from "./pages/Savings";
 import { History } from "./pages/History";
+import { Privacy } from "./pages/Privacy";
 
 function Router() {
   const { user, loading } = useApp();
+  const { pathname } = useLocation();
+  if (pathname === "/privacidad") return <Privacy />;
   if (loading) return <div className="min-h-dvh" />;
   if (!user) return <Login />;
   return (

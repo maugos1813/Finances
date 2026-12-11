@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
+import { openReceipt } from "../lib/files";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
 import { compressImage } from "../lib/image";
@@ -121,9 +122,9 @@ function TitheRow({ tithe, rate, onChange }: { tithe: Tithe; rate: number; onCha
         <div className="mt-2 flex gap-2 pl-9">
           {tithe.receiptKey ? (
             <>
-              <a href={`/api/tithes/${tithe.id}/receipt`} target="_blank" rel="noreferrer" className="btn btn-ghost px-3 py-1.5 text-xs">
+              <button type="button" onClick={() => openReceipt(tithe.id).catch(() => {})} className="btn btn-ghost px-3 py-1.5 text-xs">
                 <Icon name="file" className="size-4" /> Ver comprobante
-              </a>
+              </button>
               <button className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => fileRef.current?.click()}>
                 Cambiar
               </button>
