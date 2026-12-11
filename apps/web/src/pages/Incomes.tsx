@@ -1,12 +1,11 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
-import { openReceipt } from "../lib/files";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
-import { compressImage } from "../lib/image";
 import { calcTithe, formatPercent } from "../lib/money";
 import type { Income, Tithe } from "../lib/types";
 import { AmountInput, Chips, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import { PaidCheck, ReceiptButtons } from "../components/Receipt";
 import { useMonthClosed } from "../lib/useMonthClosed";
 
 const SOURCES = ["Estipendio", "Ingreso extra", "Regalo", "Reembolso"];
@@ -22,7 +21,7 @@ export function Incomes() {
       <h1 className="px-1 pt-2 text-2xl font-semibold tracking-tight">Ingresos</h1>
       {closed && <ClosedBanner />}
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
-      {data?.length === 0 && <Empty title="Aún no registras ingresos este mes" text="Agrega tu estipendio y separaremos el diezmo automáticamente." />}
+      {data?.length === 0 && <Empty title="Aún no registras ingresos este mes" text="Agrega tu estipendio. El diezmo lo registras como gasto fijo (categoría Diezmo)." />}
       {data?.map((income) => (
         <IncomeCard key={income.id} income={income} onEdit={closed || income.closeId ? undefined : () => setEditing(income)} onChange={reload} />
       ))}
@@ -61,10 +60,10 @@ function IncomeCard({ income, onEdit, onChange }: { income: Income; onEdit?: () 
   );
 }
 
+/** Diezmo que se separó solo (antes de registrarlo como gasto fijo). */
 function TitheRow({ tithe, rate, onChange }: { tithe: Tithe; rate: number; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
   const credit = tithe.amount < 0;
 
   async function run(fn: () => Promise<unknown>) {
@@ -81,34 +80,16 @@ function TitheRow({ tithe, rate, onChange }: { tithe: Tithe; rate: number; onCha
   }
 
   const togglePaid = () => run(() => api.patch(`/tithes/${tithe.id}`, { paid: !tithe.paid }));
-  const upload = (file: File) =>
-    run(async () => {
-      const form = new FormData();
-      form.append("file", await compressImage(file));
-      await api.post(`/tithes/${tithe.id}/receipt`, form);
-    });
+  const remove = () => {
+    if (confirm("¿Quitar este diezmo separado automáticamente? Registra tu diezmo como gasto fijo (categoría Diezmo).")) run(() => api.delete(`/tithes/${tithe.id}`));
+  };
 
   const label = credit ? "Saldo a favor (diezmo)" : tithe.kind === "AJUSTE" ? "Ajuste de diezmo" : `Diezmo ${formatPercent(rate)}`;
 
   return (
     <div className="border-t border-zinc-100 px-4 py-3 dark:border-zinc-800">
       <div className="flex items-center gap-3">
-        {credit ? (
-          <span className="size-6" />
-        ) : (
-          <button
-            onClick={togglePaid}
-            disabled={busy}
-            role="checkbox"
-            aria-checked={tithe.paid}
-            aria-label={tithe.paid ? "Marcar como no pagado" : "Marcar como pagado"}
-            className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
-              tithe.paid ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 dark:border-zinc-600"
-            }`}
-          >
-            {tithe.paid && <Icon name="check" className="size-4" />}
-          </button>
-        )}
+        {credit ? <span className="size-6" /> : <PaidCheck paid={tithe.paid} busy={busy} onToggle={togglePaid} />}
         <div className="flex-1">
           <p className="text-sm">{label}</p>
           <p className="text-xs text-zinc-500">
@@ -117,34 +98,14 @@ function TitheRow({ tithe, rate, onChange }: { tithe: Tithe; rate: number; onCha
         </div>
         <Money value={tithe.amount} className={`text-sm font-medium ${tithe.paid ? "text-zinc-400 line-through decoration-zinc-300" : ""}`} />
       </div>
-
       {!credit && (
-        <div className="mt-2 flex gap-2 pl-9">
-          {tithe.receiptKey ? (
-            <>
-              <button type="button" onClick={() => openReceipt(tithe.id).catch(() => {})} className="btn btn-ghost px-3 py-1.5 text-xs">
-                <Icon name="file" className="size-4" /> Ver comprobante
-              </button>
-              <button className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => fileRef.current?.click()}>
-                Cambiar
-              </button>
-            </>
-          ) : (
-            <button className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => fileRef.current?.click()}>
-              <Icon name="camera" className="size-4" /> {busy ? "Subiendo…" : "Adjuntar comprobante"}
+        <div className="mt-2 flex flex-wrap items-start gap-2 pl-9">
+          <ReceiptButtons path={`/tithes/${tithe.id}`} hasReceipt={Boolean(tithe.receiptKey)} onChange={onChange} />
+          {!tithe.paid && (
+            <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs text-red-600" disabled={busy} onClick={remove}>
+              Quitar
             </button>
           )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*,application/pdf"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) upload(f);
-            }}
-          />
         </div>
       )}
       {error && <p className="mt-2 pl-9 text-xs text-red-600">{error}</p>}
@@ -153,7 +114,7 @@ function TitheRow({ tithe, rate, onChange }: { tithe: Tithe; rate: number; onCha
 }
 
 function IncomeForm({ income, onClose, onSaved }: { income: Income | "new" | null; onClose: () => void; onSaved: () => void }) {
-  const { month, user } = useApp();
+  const { month } = useApp();
   const editing = income && income !== "new" ? income : null;
   return (
     <Sheet open={income !== null} onClose={onClose} title={editing ? "Editar ingreso" : "Nuevo ingreso"}>
@@ -162,7 +123,7 @@ function IncomeForm({ income, onClose, onSaved }: { income: Income | "new" | nul
           key={editing?.id ?? "new"}
           editing={editing}
           defaultDate={defaultDateFor(month)}
-          rate={editing?.titheRate ?? user?.titheRate ?? 1000}
+          rate={editing?.titheRate ?? 0}
           onSaved={onSaved}
         />
       )}

@@ -41,7 +41,7 @@ export function History() {
         <section className="card grid grid-cols-2 gap-3 p-4 text-sm">
           <div><p className="text-xs text-zinc-500">Ingresos</p><Money value={t.income} className="font-semibold" /></div>
           <div><p className="text-xs text-zinc-500">Gastos</p><Money value={t.spent} className="font-semibold" /></div>
-          <div><p className="text-xs text-zinc-500">Diezmo separado</p><Money value={t.tithe.total} className="font-semibold" /></div>
+          <div><p className="text-xs text-zinc-500">Diezmo</p><Money value={t.tithe.total} className="font-semibold" /></div>
           <div><p className="text-xs text-zinc-500">Ahorrado en el año</p><Money value={t.saved} className="font-semibold" /></div>
         </section>
       )}
@@ -62,7 +62,8 @@ export function History() {
                   <Money value={m.available} className={`text-sm font-semibold ${m.available < 0 ? "text-red-600" : ""}`} />
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  Ingresos <Money value={m.income} /> · Diezmo <Money value={m.tithe.total} /> · Gastos <Money value={m.spent} />
+                  Ingresos <Money value={m.income} /> · Diezmo <Money value={m.diezmo.total} /> · Otros gastos{" "}
+                  <Money value={m.spent - (m.diezmo.total - m.tithe.total)} />
                   {m.saved !== 0 && <> · Ahorro <Money value={m.saved} /></>}
                 </p>
               </li>
@@ -89,7 +90,7 @@ export function History() {
         <section>
           <p className="mb-1.5 px-1 text-xs font-medium tracking-wide text-zinc-400 uppercase">Diezmos del año</p>
           <div className="card mb-2 grid grid-cols-3 gap-2 p-4 text-sm">
-            <div><p className="text-xs text-zinc-500">Separado</p><Money value={t.tithe.total} className="font-medium" /></div>
+            <div><p className="text-xs text-zinc-500">Total</p><Money value={t.tithe.total} className="font-medium" /></div>
             <div><p className="text-xs text-zinc-500">Pagado</p><Money value={t.tithe.paid} className="font-medium text-emerald-600" /></div>
             <div><p className="text-xs text-zinc-500">Pendiente</p><Money value={t.tithe.pending} className="font-medium" /></div>
           </div>
@@ -100,6 +101,7 @@ export function History() {
                   <p className="text-sm">
                     {x.source}
                     {x.kind === "AJUSTE" && <span className="text-zinc-500"> · ajuste</span>}
+                    {x.kind !== "GASTO" && <span className="text-zinc-500"> · separado automático</span>}
                   </p>
                   <p className="text-xs text-zinc-500">
                     {shortDate(x.date)} · {x.amount < 0 ? "saldo a favor" : x.paid ? `pagado${x.paidAt ? ` el ${shortDate(x.paidAt)}` : ""}` : "pendiente"}
@@ -107,7 +109,7 @@ export function History() {
                 </div>
                 <div className="flex items-center gap-3">
                   {x.hasReceipt && (
-                    <button onClick={() => openReceipt(x.id).catch(() => {})} className="text-xs text-zinc-500 underline print:hidden">
+                    <button onClick={() => openReceipt(`/${x.type === "expense" ? "expenses" : "tithes"}/${x.id}`).catch(() => {})} className="text-xs text-zinc-500 underline print:hidden">
                       comprobante
                     </button>
                   )}

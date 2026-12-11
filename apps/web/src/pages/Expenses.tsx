@@ -5,8 +5,10 @@ import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
 import type { Budgets, Expense } from "../lib/types";
 import { useMonthClosed } from "../lib/useMonthClosed";
 import { AmountInput, Chips, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import { PaidCheck, ReceiptButtons } from "../components/Receipt";
 
-export const CATEGORIES = ["Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
+export const TITHE_CATEGORY = "Diezmo";
+export const CATEGORIES = [TITHE_CATEGORY, "Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
 
 export function Expenses() {
   const { month } = useApp();
@@ -33,22 +35,7 @@ export function Expenses() {
           <p className="mb-1.5 px-1 text-xs font-medium tracking-wide text-zinc-400 uppercase">{shortDate(day)}</p>
           <ul className="card divide-y divide-zinc-100 dark:divide-zinc-800">
             {items.map((e) => (
-              <li key={e.id}>
-                <button
-                  onClick={() => setEditing(e)}
-                  disabled={closed || Boolean(e.closeId)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left"
-                >
-                  <div>
-                    <p className="text-sm font-medium">
-                      {e.category}
-                      {e.recurringId && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 align-middle text-[11px] font-normal text-zinc-500 dark:bg-zinc-800">Fijo</span>}
-                    </p>
-                    {e.note && <p className="text-xs text-zinc-500">{e.note}</p>}
-                  </div>
-                  <Money value={-e.amount} className="text-sm font-medium" />
-                </button>
-              </li>
+              <ExpenseRow key={e.id} expense={e} locked={closed} onEdit={() => setEditing(e)} onChange={reload} />
             ))}
           </ul>
         </section>
@@ -70,6 +57,47 @@ export function Expenses() {
         )}
       </Sheet>
     </div>
+  );
+}
+
+/** Los gastos fijos y el diezmo llevan casilla de pagado y comprobante. */
+const isTracked = (e: Expense) => Boolean(e.recurringId) || e.category === TITHE_CATEGORY;
+
+function ExpenseRow({ expense: e, locked, onEdit, onChange }: { expense: Expense; locked: boolean; onEdit: () => void; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const tracked = isTracked(e) && !e.closeId;
+  async function togglePaid() {
+    setBusy(true);
+    try {
+      await api.patch(`/expenses/${e.id}/paid`, { paid: !e.paid });
+      onChange();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-center gap-3">
+        {tracked && <PaidCheck paid={e.paid} busy={busy} onToggle={togglePaid} />}
+        <button onClick={onEdit} disabled={locked || Boolean(e.closeId)} className="flex flex-1 items-center justify-between text-left">
+          <div>
+            <p className="text-sm font-medium">
+              {e.category}
+              {e.recurringId && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 align-middle text-[11px] font-normal text-zinc-500 dark:bg-zinc-800">Fijo</span>}
+            </p>
+            <p className="text-xs text-zinc-500">
+              {[e.note, tracked ? (e.paid ? `Pagado${e.paidAt ? ` el ${shortDate(e.paidAt)}` : ""}` : "Por pagar") : null].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <Money value={-e.amount} className={`text-sm font-medium ${tracked && e.paid ? "text-zinc-400" : ""}`} />
+        </button>
+      </div>
+      {(tracked || e.receiptKey) && (
+        <div className={`mt-2 ${tracked ? "pl-9" : ""}`}>
+          <ReceiptButtons path={`/expenses/${e.id}`} hasReceipt={Boolean(e.receiptKey)} onChange={onChange} />
+        </div>
+      )}
+    </li>
   );
 }
 

@@ -23,7 +23,11 @@ export const defaultDateFor = (month: string) => (todayISO().startsWith(month) ?
 
 /** "2026-12-15T00:00:00.000Z" -> "15 dic" (sin desfase de zona horaria) */
 export function shortDate(iso: string) {
+  // Fechas de calendario ("2026-12-01" o medianoche UTC) se leen tal cual; los instantes
+  // (p. ej. cuándo marcaste pagado) se muestran en tu hora local.
+  const instant = iso.length > 10 && !iso.includes("T00:00:00.000");
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("es", { day: "numeric", month: "short" }).replace(".", "");
+  const date = instant ? new Date(iso) : new Date(y, m - 1, d);
+  return date.toLocaleDateString("es", { day: "numeric", month: "short" }).replace(".", "");
 }
 export const isoDay = (iso: string) => iso.slice(0, 10);

@@ -3,14 +3,14 @@ import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import type { BudgetItem, Budgets, Recurring } from "../lib/types";
 import { AmountInput, Chips, ErrorText, Icon, Money, Progress, Sheet, Toggle, useAsync } from "../components/ui";
-import { CATEGORIES } from "./Expenses";
+import { CATEGORIES, TITHE_CATEGORY } from "./Expenses";
 
 export function Budget() {
   const { month } = useApp();
   const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month]);
   const recurring = useAsync(() => api.get<{ items: Recurring[] }>("/recurring").then((r) => r.data.items), []);
   const [editing, setEditing] = useState<BudgetItem | null>(null);
-  const [editingRec, setEditingRec] = useState<Recurring | "new" | null>(null);
+  const [editingRec, setEditingRec] = useState<Recurring | "new" | "tithe" | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
 
   const data = budgets.data;
@@ -98,6 +98,17 @@ export function Budget() {
           {recurring.data?.length === 0 && (
             <li className="px-4 py-4 text-sm text-zinc-500">Arriendo, suscripciones, cuotas… se registran solos cada mes el día que elijas.</li>
           )}
+          {recurring.data && !recurring.data.some((r) => r.category === TITHE_CATEGORY) && (
+            <li>
+              <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setEditingRec("tithe")}>
+                <Icon name="plus" className="size-5 text-zinc-500" />
+                <div>
+                  <p className="text-sm font-medium">Agregar mi diezmo</p>
+                  <p className="text-xs text-zinc-500">Se registra cada mes; lo marcas como pagado y adjuntas el comprobante.</p>
+                </div>
+              </button>
+            </li>
+          )}
           {recurring.data?.map((r) => (
             <li key={r.id}>
               <button className={`flex w-full items-center justify-between px-4 py-3 text-left ${r.active ? "" : "opacity-50"}`} onClick={() => setEditingRec(r)}>
@@ -129,11 +140,12 @@ export function Budget() {
           />
         )}
       </Sheet>
-      <Sheet open={editingRec !== null} onClose={() => setEditingRec(null)} title={editingRec && editingRec !== "new" ? "Editar gasto fijo" : "Nuevo gasto fijo"}>
+      <Sheet open={editingRec !== null} onClose={() => setEditingRec(null)} title={editingRec === "tithe" ? "Mi diezmo" : editingRec && editingRec !== "new" ? "Editar gasto fijo" : "Nuevo gasto fijo"}>
         {editingRec !== null && (
           <RecurringForm
-            key={editingRec === "new" ? "new" : editingRec.id}
-            item={editingRec === "new" ? null : editingRec}
+            key={typeof editingRec === "string" ? editingRec : editingRec.id}
+            item={typeof editingRec === "string" ? null : editingRec}
+            preset={editingRec === "tithe" ? { note: "Diezmo", category: TITHE_CATEGORY } : undefined}
             onSaved={() => {
               setEditingRec(null);
               recurring.reload();
@@ -187,10 +199,10 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
   );
 }
 
-function RecurringForm({ item, onSaved }: { item: Recurring | null; onSaved: () => void }) {
-  const [note, setNote] = useState(item?.note ?? "");
+function RecurringForm({ item, preset, onSaved }: { item: Recurring | null; preset?: { note: string; category: string }; onSaved: () => void }) {
+  const [note, setNote] = useState(item?.note ?? preset?.note ?? "");
   const [amount, setAmount] = useState(item?.amount ?? 0);
-  const [category, setCategory] = useState(item?.category ?? "Hogar");
+  const [category, setCategory] = useState(item?.category ?? preset?.category ?? "Hogar");
   const [day, setDay] = useState(String(item?.dayOfMonth ?? 1));
   const [active, setActive] = useState(item?.active ?? true);
   // Por defecto: si el día aún no llega este mes, se registra este mes; si ya pasó, desde el próximo

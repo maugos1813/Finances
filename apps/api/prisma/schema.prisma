@@ -118,6 +118,11 @@ model Expense {
   /// Déficit traspasado desde el cierre del mes anterior
   closeId     String?
   close       MonthClose? @relation(fields: [closeId], references: [id], onDelete: Cascade)
+  /// Los gastos fijos nacen sin pagar; los que registras a mano ya están pagados
+  paid        Boolean    @default(true)
+  paidAt      DateTime?
+  /// Foto o PDF del comprobante (p. ej. el del diezmo)
+  receiptKey  String?
 
   @@index([userId, date])
 }

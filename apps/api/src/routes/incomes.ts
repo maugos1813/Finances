@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
 import { amountField, dateField, monthRange } from "../lib/dates.js";
-import { calcTithe, reconcileTithes } from "../lib/tithe.js";
+import { reconcileTithes } from "../lib/tithe.js";
 import { deleteReceipt } from "../lib/storage.js";
 import { assertOpen } from "../lib/months.js";
 
@@ -27,21 +27,15 @@ incomesRouter.get("/", async (req, res) => {
   res.json({ incomes });
 });
 
-/** Crear ingreso: su diezmo se separa automáticamente y por separado de los anteriores. */
+/**
+ * Crear ingreso. El diezmo ya no se separa solo: se registra como gasto fijo
+ * (categoría "Diezmo"), con su casilla de pagado y comprobante.
+ * Los ingresos antiguos conservan el diezmo que se les separó.
+ */
 incomesRouter.post("/", async (req, res) => {
   const data = parse(body, req.body);
   await assertOpen(req.userId, data.date);
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.userId } });
-  const titheAmount = calcTithe(data.amount, user.titheRate);
-  const income = await prisma.income.create({
-    data: {
-      ...data,
-      userId: req.userId,
-      titheRate: user.titheRate,
-      tithes: titheAmount > 0 ? { create: { userId: req.userId, amount: titheAmount, kind: "BASE" } } : undefined,
-    },
-    include,
-  });
+  const income = await prisma.income.create({ data: { ...data, userId: req.userId, titheRate: 0 }, include });
   res.status(201).json({ income });
 });
 

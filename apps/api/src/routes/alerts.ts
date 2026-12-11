@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { capitalize, ensureBudgets, ensureRecurring, monthName, monthOf, monthTotals, parseMonth, shiftMonth, today } from "../lib/months.js";
+import { TITHE_CATEGORY, capitalize, ensureBudgets, ensureRecurring, monthName, monthOf, monthTotals, parseMonth, shiftMonth, today } from "../lib/months.js";
 
 export const alertsRouter = Router();
 
@@ -61,11 +61,27 @@ alertsRouter.get("/", async (req, res) => {
     alerts.push({ id: "tithe", level: "warning", title: "Diezmo pendiente", text: `${pending.length} diezmo(s) por pagar; el más antiguo hace ${days} días.`, link: "/ingresos", amount: total });
   }
 
+  // 2b) Gastos fijos (como el diezmo) que ya vencieron hace 3+ días y siguen sin pagar
+  const unpaid = await prisma.expense.findMany({
+    where: { userId, paid: false, date: { lt: new Date(Date.now() - 3 * DAY) } },
+    orderBy: { date: "asc" },
+  });
+  if (unpaid.length) {
+    const total = unpaid.reduce((s, e) => s + e.amount, 0);
+    const onlyTithe = unpaid.every((e) => e.category === TITHE_CATEGORY);
+    alerts.push({
+      id: "unpaid", level: "warning",
+      title: onlyTithe ? "Diezmo sin pagar" : "Gastos fijos sin pagar",
+      text: unpaid.length === 1 ? `${unpaid[0].note || unpaid[0].category} venció hace ${Math.floor((Date.now() - unpaid[0].date.getTime()) / DAY)} días.` : `${unpaid.length} gastos fijos por pagar.`,
+      link: "/gastos", amount: total,
+    });
+  }
+
   const totals = await monthTotals(userId, month);
 
   // 3) Sin ingresos en el mes actual
   if (month === t.month && totals.incomeCount === 0) {
-    alerts.push({ id: "income", level: "info", title: `Registra tu estipendio de ${monthName(month).split(" ")[0]}`, text: "Así se separa el diezmo y ves cuánto tienes disponible.", link: "/ingresos" });
+    alerts.push({ id: "income", level: "info", title: `Registra tu estipendio de ${monthName(month).split(" ")[0]}`, text: "Así ves cuánto tienes disponible este mes.", link: "/ingresos" });
   }
 
   // 4) Gastaste más de lo disponible

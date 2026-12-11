@@ -1,26 +1,10 @@
 import { Router } from "express";
-import multer from "multer";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
-import { deleteReceipt, putReceipt, readLocalReceipt, receiptUrl } from "../lib/storage.js";
+import { dropReceipt, sendReceipt, storeReceipt, upload } from "../lib/receipts.js";
 
 export const tithesRouter = Router();
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const ok = /^image\/(jpeg|png|webp|heic|heif)$/.test(file.mimetype) || file.mimetype === "application/pdf";
-    if (ok) cb(null, true);
-    else cb(new HttpError(400, "Solo se aceptan imágenes (JPG, PNG, WEBP, HEIC) o PDF"));
-  },
-});
-
-const EXT: Record<string, string> = {
-  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
-  "image/heic": "heic", "image/heif": "heif", "application/pdf": "pdf",
-};
 
 async function findTithe(userId: string, id: string) {
   const tithe = await prisma.tithe.findFirst({ where: { id, userId } });
@@ -40,35 +24,39 @@ tithesRouter.patch("/:id", async (req, res) => {
   res.json({ tithe: updated });
 });
 
+/**
+ * Quitar un diezmo sin pagar. Desde que el diezmo se registra como gasto fijo,
+ * sirve para limpiar los que se separaron solos antes del cambio.
+ */
+tithesRouter.delete("/:id", async (req, res) => {
+  const tithe = await findTithe(req.userId, String(req.params.id));
+  if (tithe.paid) throw new HttpError(409, "Este diezmo ya está pagado; no se puede quitar");
+  await prisma.tithe.delete({ where: { id: tithe.id } });
+  await dropReceipt(tithe.receiptKey);
+  // Sin diezmos, el ingreso no vuelve a separar uno si después cambias su monto
+  if ((await prisma.tithe.count({ where: { incomeId: tithe.incomeId } })) === 0)
+    await prisma.income.update({ where: { id: tithe.incomeId }, data: { titheRate: 0 } });
+  res.status(204).end();
+});
+
 /** Subir foto del comprobante (reemplaza la anterior). */
 tithesRouter.post("/:id/receipt", upload.single("file"), async (req, res) => {
   const tithe = await findTithe(req.userId, String(req.params.id));
-  if (!req.file) throw new HttpError(400, "Adjunta un archivo en el campo 'file'");
-  const key = `receipts/${req.userId}/${tithe.id}-${Date.now()}.${EXT[req.file.mimetype]}`;
-  await putReceipt(key, req.file.buffer, req.file.mimetype);
+  const key = await storeReceipt(req, tithe.id);
   const updated = await prisma.tithe.update({ where: { id: tithe.id }, data: { receiptKey: key } });
-  if (tithe.receiptKey) await deleteReceipt(tithe.receiptKey).catch(() => {});
+  await dropReceipt(tithe.receiptKey);
   res.json({ tithe: updated });
 });
 
-/** Ver comprobante: redirige a una URL firmada de R2 (5 min). */
+/** Ver comprobante. */
 tithesRouter.get("/:id/receipt", async (req, res) => {
   const tithe = await findTithe(req.userId, String(req.params.id));
-  if (!tithe.receiptKey) throw new HttpError(404, "Sin comprobante");
-  const url = await receiptUrl(tithe.receiptKey);
-  // La app de iPhone pide el enlace y lo abre en el navegador del sistema
-  if (req.query.format === "json") {
-    if (!url) throw new HttpError(503, "Comprobantes no disponibles");
-    return res.json({ url });
-  }
-  if (url) return res.redirect(url);
-  const ext = tithe.receiptKey.split(".").pop()!;
-  res.type(ext === "pdf" ? "application/pdf" : ext).send(await readLocalReceipt(tithe.receiptKey));
+  await sendReceipt(req, res, tithe.receiptKey);
 });
 
 tithesRouter.delete("/:id/receipt", async (req, res) => {
   const tithe = await findTithe(req.userId, String(req.params.id));
-  if (tithe.receiptKey) await deleteReceipt(tithe.receiptKey).catch(() => {});
+  await dropReceipt(tithe.receiptKey);
   const updated = await prisma.tithe.update({ where: { id: tithe.id }, data: { receiptKey: null } });
   res.json({ tithe: updated });
 });

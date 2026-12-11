@@ -134,3 +134,14 @@ pnpm ios                        # abre Xcode
 
 Para probar contra la API local desde un iPhone en la misma Wi-Fi:
 `VITE_API_URL=http://<nombre-de-tu-mac>.local:3000 pnpm exec vite build --mode ios && pnpm exec cap sync ios`.
+
+## Diezmo como gasto fijo
+
+Desde la app de iPhone el diezmo **ya no se separa solo**. Se registra como **gasto fijo** con la categoría
+"Diezmo" (Presupuesto → Gastos fijos → "Agregar mi diezmo"):
+
+- Cada mes se crea solo, **sin pagar**; lo marcas como pagado y le adjuntas el comprobante en Gastos.
+- Cualquier gasto fijo tiene casilla de pagado y comprobante (`PATCH /api/expenses/:id/paid`, `POST|GET|DELETE /api/expenses/:id/receipt`).
+- Alerta "Diezmo sin pagar" / "Gastos fijos sin pagar" a los 3 días de vencido.
+- Los diezmos que se separaron solos antes del cambio se conservan (con su comprobante) y los no pagados se pueden quitar en Ingresos (`DELETE /api/tithes/:id`).
+- Inicio, Historial anual y el Excel suman ambos.

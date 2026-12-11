@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/http.js";
-import { monthDate, monthTotals } from "../lib/months.js";
+import { TITHE_CATEGORY, monthDate, monthTotals } from "../lib/months.js";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -21,7 +21,7 @@ historyRouter.get("/", async (req, res) => {
   const year = parseYear(req.query.year);
   const userId = req.userId;
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${pad(i + 1)}`);
-  const [totals, closes, tithes] = await Promise.all([
+  const [totals, closes, legacy, diezmos] = await Promise.all([
     Promise.all(months.map((m) => monthTotals(userId, m))),
     prisma.monthClose.findMany({ where: { userId, month: { startsWith: `${year}-` } } }),
     prisma.tithe.findMany({
@@ -29,7 +29,19 @@ historyRouter.get("/", async (req, res) => {
       include: { income: { select: { date: true, source: true } } },
       orderBy: [{ income: { date: "asc" } }, { createdAt: "asc" }],
     }),
+    prisma.expense.findMany({ where: { userId, category: TITHE_CATEGORY, date: yearRange(year) }, orderBy: { date: "asc" } }),
   ]);
+  // Diezmos del año: los registrados como gasto "Diezmo" y los que se separaban solos antes
+  const tithes = [
+    ...legacy.map((t) => ({
+      id: t.id, type: "tithe" as const, amount: t.amount, kind: t.kind, paid: t.paid, paidAt: t.paidAt,
+      hasReceipt: Boolean(t.receiptKey), date: t.income.date, source: t.income.source,
+    })),
+    ...diezmos.map((e) => ({
+      id: e.id, type: "expense" as const, amount: e.amount, kind: "GASTO" as const, paid: e.paid, paidAt: e.paidAt,
+      hasReceipt: Boolean(e.receiptKey), date: e.date, source: e.note || "Diezmo",
+    })),
+  ].sort((a, b) => a.date.getTime() - b.date.getTime());
   const closeBy = new Map(closes.map((c) => [c.month, c.action]));
   const rows = months
     .map((m, i) => ({ month: m, ...totals[i], closed: closeBy.get(m) ?? null }))
@@ -56,10 +68,7 @@ historyRouter.get("/", async (req, res) => {
     )
       .map(([category, amount]) => ({ category, amount }))
       .sort((a, b) => b.amount - a.amount),
-    tithes: tithes.map((t) => ({
-      id: t.id, amount: t.amount, kind: t.kind, paid: t.paid, paidAt: t.paidAt,
-      hasReceipt: Boolean(t.receiptKey), date: t.income.date, source: t.income.source,
-    })),
+    tithes,
   });
 });
 
@@ -92,11 +101,14 @@ exportRouter.get("/", async (req, res) => {
       rows.push([day(i.date), t.kind === "AJUSTE" ? "Diezmo (ajuste)" : "Diezmo", i.source, "", money(-t.amount), t.paid ? "Sí" : "No", t.receiptKey ? "Sí" : "No"]);
     }
   }
-  for (const e of expenses) rows.push([day(e.date), "Gasto", e.category, e.note ?? "", money(-e.amount), "", ""]);
+  for (const e of expenses) {
+    const fixed = e.recurringId !== null || e.category === TITHE_CATEGORY;
+    rows.push([day(e.date), e.category === TITHE_CATEGORY ? "Diezmo" : "Gasto", e.category, e.note ?? "", money(-e.amount), fixed ? (e.paid ? "Sí" : "No") : "", e.receiptKey ? "Sí" : fixed ? "No" : ""]);
+  }
   for (const s of savings) rows.push([`${s.month}-01`, s.amount > 0 ? "Ahorro" : "Retiro de ahorro", s.goal?.name ?? "Ahorro libre", s.note, money(-s.amount), "", ""]);
   rows.sort((a, b) => a[0].localeCompare(b[0]));
 
-  const header = ["Fecha", "Tipo", "Categoría / origen", "Nota", `Monto (${user.currency})`, "Diezmo pagado", "Comprobante"];
+  const header = ["Fecha", "Tipo", "Categoría / origen", "Nota", `Monto (${user.currency})`, "Pagado", "Comprobante"];
   const csv = "﻿" + [header, ...rows].map((r) => r.map(cell).join(";")).join("\r\n");
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="finanzas-${year}.csv"`);

@@ -2,7 +2,9 @@ import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { HttpError } from "./http.js";
 
-export const CATEGORIES = ["Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
+/** Categoría de gasto con la que se registra el diezmo. */
+export const TITHE_CATEGORY = "Diezmo";
+export const CATEGORIES = [TITHE_CATEGORY, "Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -65,7 +67,7 @@ export async function ensureRecurring(userId: string, month: string) {
       await prisma.$transaction([
         prisma.recurringRun.create({ data: { recurringId: r.id, month } }),
         prisma.expense.create({
-          data: { userId, amount: r.amount, category: r.category, note: r.note, date: monthDate(month, r.dayOfMonth), recurringId: r.id },
+          data: { userId, amount: r.amount, category: r.category, note: r.note, date: monthDate(month, r.dayOfMonth), recurringId: r.id, paid: false },
         }),
       ]);
     } catch {
@@ -87,15 +89,16 @@ export async function ensureBudgets(userId: string, month: string) {
   });
 }
 
-/** Totales del mes. Disponible = ingresos − diezmo separado − gastos − ahorrado en el mes. */
+/** Totales del mes. Disponible = ingresos − diezmo separado (antiguo) − gastos − ahorrado en el mes. */
 export async function monthTotals(userId: string, month: string) {
   const range = rangeOf(month);
-  const [incomes, tithes, expenses, byCategory, savings] = await Promise.all([
+  const [incomes, tithes, expenses, byCategory, savings, diezmos] = await Promise.all([
     prisma.income.aggregate({ where: { userId, date: range }, _sum: { amount: true }, _count: true }),
     prisma.tithe.findMany({ where: { userId, income: { date: range } }, select: { amount: true, paid: true } }),
     prisma.expense.aggregate({ where: { userId, date: range }, _sum: { amount: true }, _count: true }),
     prisma.expense.groupBy({ by: ["category"], where: { userId, date: range }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } } }),
     prisma.savingsEntry.aggregate({ where: { userId, month }, _sum: { amount: true } }),
+    prisma.expense.findMany({ where: { userId, date: range, category: TITHE_CATEGORY }, select: { amount: true, paid: true } }),
   ]);
   const saved = savings._sum.amount ?? 0;
   const income = incomes._sum.amount ?? 0;
@@ -110,6 +113,14 @@ export async function monthTotals(userId: string, month: string) {
       total: titheTotal,
       paid: tithes.filter((t) => t.paid).reduce((s, t) => s + t.amount, 0),
       pending: tithes.filter((t) => !t.paid && t.amount > 0).reduce((s, t) => s + t.amount, 0),
+    },
+    /// Todo el diezmo del mes: el registrado como gasto ("Diezmo") más el separado solo antes del cambio
+    diezmo: {
+      total: titheTotal + diezmos.reduce((s, d) => s + d.amount, 0),
+      paid: tithes.filter((t) => t.paid).reduce((s, t) => s + t.amount, 0) + diezmos.filter((d) => d.paid).reduce((s, d) => s + d.amount, 0),
+      pending:
+        tithes.filter((t) => !t.paid && t.amount > 0).reduce((s, t) => s + t.amount, 0) +
+        diezmos.filter((d) => !d.paid).reduce((s, d) => s + d.amount, 0),
     },
     /// Aportes menos retiros de ahorro hechos durante este mes
     saved,

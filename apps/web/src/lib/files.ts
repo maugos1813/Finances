@@ -1,11 +1,14 @@
 import { api } from "./api";
 import { isNative } from "./native";
 
-/** Abre el comprobante de un diezmo. En el iPhone se abre en una hoja del navegador del sistema. */
-export async function openReceipt(titheId: string) {
-  if (!isNative) return void window.open(`/api/tithes/${titheId}/receipt`, "_blank", "noopener");
+/**
+ * Abre un comprobante. `path` es "/tithes/ID" o "/expenses/ID".
+ * En el iPhone se abre en una hoja del navegador del sistema.
+ */
+export async function openReceipt(path: string) {
+  if (!isNative) return void window.open(`/api${path}/receipt`, "_blank", "noopener");
   const { Browser } = await import("@capacitor/browser");
-  const { data } = await api.get<{ url: string }>(`/tithes/${titheId}/receipt`, { params: { format: "json" } });
+  const { data } = await api.get<{ url: string }>(`${path}/receipt`, { params: { format: "json" } });
   await Browser.open({ url: data.url, presentationStyle: "popover" });
 }
 

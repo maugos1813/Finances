@@ -14,7 +14,6 @@ export function Settings() {
   const { user, setUser, logout } = useApp();
   const [name, setName] = useState(user?.name ?? "");
   const [currency, setCurrency] = useState(user?.currency ?? "CLP");
-  const [rate, setRate] = useState(String((user?.titheRate ?? 1000) / 100));
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [passkeys, setPasskeys] = useState<Passkey[]>([]);
@@ -31,10 +30,8 @@ export function Settings() {
 
   async function save() {
     setError("");
-    const pct = Number(rate.replace(",", "."));
-    if (!Number.isFinite(pct) || pct < 0 || pct > 50) return setError("El porcentaje debe estar entre 0 y 50");
     try {
-      const { data } = await api.patch("/auth/me", { name: name || null, currency, titheRate: Math.round(pct * 100) });
+      const { data } = await api.patch("/auth/me", { name: name || null, currency });
       setUser(data.user);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -106,19 +103,13 @@ export function Settings() {
           <span className="label">Nombre</span>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">Moneda</span>
-            <select className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-              {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="block">
-            <span className="label">Diezmo %</span>
-            <input className="field num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-          </label>
-        </div>
-        <p className="text-xs text-zinc-500">El porcentaje solo aplica a ingresos nuevos; los anteriores conservan el suyo. Cambia la moneda antes de registrar montos.</p>
+        <label className="block">
+          <span className="label">Moneda</span>
+          <select className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-zinc-500">Cambia la moneda antes de registrar montos. El diezmo se registra como gasto fijo con la categoría Diezmo.</p>
         <ErrorText>{error}</ErrorText>
         <button className="btn btn-primary w-full" onClick={save}>{saved ? <><Icon name="check" /> Guardado</> : "Guardar cambios"}</button>
       </section>

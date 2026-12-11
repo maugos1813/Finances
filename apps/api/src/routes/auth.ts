@@ -73,7 +73,10 @@ authRouter.delete("/me", requireAuth, limiter, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.userId } });
   if (!user) throw new HttpError(401, "Usuario no encontrado");
   if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(400, "Contraseña incorrecta");
-  const receipts = await prisma.tithe.findMany({ where: { userId: user.id, receiptKey: { not: null } }, select: { receiptKey: true } });
+  const receipts = [
+    ...(await prisma.tithe.findMany({ where: { userId: user.id, receiptKey: { not: null } }, select: { receiptKey: true } })),
+    ...(await prisma.expense.findMany({ where: { userId: user.id, receiptKey: { not: null } }, select: { receiptKey: true } })),
+  ];
   await prisma.user.delete({ where: { id: user.id } }); // borra en cascada todo lo demás
   await Promise.all(receipts.map((r) => deleteReceipt(r.receiptKey!).catch(() => {})));
   clearSession(res);

@@ -7,10 +7,16 @@ export type Income = {
   id: string; amount: number; source: string; date: string; titheRate: number; note: string | null; tithes: Tithe[];
   closeId: string | null;
 };
-export type Expense = { id: string; amount: number; category: string; note: string | null; date: string; recurringId: string | null; closeId: string | null };
+export type Expense = {
+  id: string; amount: number; category: string; note: string | null; date: string; recurringId: string | null; closeId: string | null;
+  paid: boolean; paidAt: string | null; receiptKey: string | null;
+};
 export type Summary = {
   income: number; incomeCount: number; spent: number; expenseCount: number; available: number;
+  /** Diezmo separado solo (antes del cambio) */
   tithe: { total: number; paid: number; pending: number };
+  /** Todo el diezmo del mes: gastos "Diezmo" + el separado antes */
+  diezmo: { total: number; paid: number; pending: number };
   byCategory: { category: string; amount: number }[];
 };
 
@@ -31,11 +37,12 @@ export type Savings = {
 };
 export type HistoryMonth = {
   month: string; income: number; spent: number; saved: number; available: number;
-  tithe: { total: number; paid: number; pending: number }; closed: "CARRY" | "SAVE" | "NONE" | null;
+  tithe: { total: number; paid: number; pending: number }; diezmo: { total: number; paid: number; pending: number };
+  closed: "CARRY" | "SAVE" | "NONE" | null;
 };
 export type History = {
   year: number; months: HistoryMonth[];
   totals: { income: number; spent: number; saved: number; available: number; tithe: { total: number; paid: number; pending: number } };
   byCategory: { category: string; amount: number }[];
-  tithes: { id: string; amount: number; kind: "BASE" | "AJUSTE"; paid: boolean; paidAt: string | null; hasReceipt: boolean; date: string; source: string }[];
+  tithes: { id: string; type: "tithe" | "expense"; amount: number; kind: "BASE" | "AJUSTE" | "GASTO"; paid: boolean; paidAt: string | null; hasReceipt: boolean; date: string; source: string }[];
 };

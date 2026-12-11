@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
 import { amountField, dateField, monthRange } from "../lib/dates.js";
 import { assertOpen, ensureRecurring, parseMonth } from "../lib/months.js";
+import { dropReceipt, sendReceipt, storeReceipt, upload } from "../lib/receipts.js";
 
 export const expensesRouter = Router();
 
@@ -49,5 +50,35 @@ expensesRouter.delete("/:id", async (req, res) => {
   const current = await findExpense(req.userId, String(req.params.id));
   await assertOpen(req.userId, current.date);
   await prisma.expense.delete({ where: { id: current.id } });
+  await dropReceipt(current.receiptKey);
   res.status(204).end();
+});
+
+/** Marcar / desmarcar como pagado (se puede aunque el mes esté cerrado). */
+expensesRouter.patch("/:id/paid", async (req, res) => {
+  const { paid } = parse(z.object({ paid: z.boolean() }), req.body);
+  const current = await findExpense(req.userId, String(req.params.id));
+  const expense = await prisma.expense.update({ where: { id: current.id }, data: { paid, paidAt: paid ? new Date() : null } });
+  res.json({ expense });
+});
+
+/** Foto o PDF del comprobante (reemplaza la anterior). */
+expensesRouter.post("/:id/receipt", upload.single("file"), async (req, res) => {
+  const current = await findExpense(req.userId, String(req.params.id));
+  const key = await storeReceipt(req, current.id);
+  const expense = await prisma.expense.update({ where: { id: current.id }, data: { receiptKey: key } });
+  await dropReceipt(current.receiptKey);
+  res.json({ expense });
+});
+
+expensesRouter.get("/:id/receipt", async (req, res) => {
+  const current = await findExpense(req.userId, String(req.params.id));
+  await sendReceipt(req, res, current.receiptKey);
+});
+
+expensesRouter.delete("/:id/receipt", async (req, res) => {
+  const current = await findExpense(req.userId, String(req.params.id));
+  await dropReceipt(current.receiptKey);
+  const expense = await prisma.expense.update({ where: { id: current.id }, data: { receiptKey: null } });
+  res.json({ expense });
 });
