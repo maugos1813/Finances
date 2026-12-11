@@ -6,8 +6,10 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: corepack enable && NODE_ENV=development pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    # Las migraciones corren en el build (el plan gratis no tiene preDeploy) y el arranque
+    # es Node directo, sin pnpm/corepack: así la app despierta más rápido.
+    buildCommand: corepack enable && NODE_ENV=development pnpm install --frozen-lockfile && pnpm build && pnpm db:deploy
+    startCommand: node apps/api/dist/index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
