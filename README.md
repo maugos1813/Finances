@@ -1,4 +1,4 @@
-# Finanzas — Etapa 1
+# Finanzas
 
 App web (instalable en el celular) para administrar tu estipendio mensual:
 ingresos con **diezmo automático por ingreso**, casilla de pagado con **foto del comprobante**,
@@ -48,7 +48,13 @@ Todas las rutas (salvo auth) requieren sesión (cookie httpOnly). Montos = enter
 | POST / GET / DELETE | `/api/tithes/:id/receipt` | Subir (multipart `file`) / ver / quitar comprobante |
 | GET / POST | `/api/expenses?month=AAAA-MM` | Listar / crear gasto |
 | PATCH / DELETE | `/api/expenses/:id` | Editar / eliminar gasto |
-| GET | `/api/summary?month=AAAA-MM` | Disponible, diezmo, gastos por categoría |
+| GET | `/api/summary?month=AAAA-MM` | Disponible, diezmo, gastos por categoría, cierre, ahorro |
+| GET / PUT | `/api/budgets?month=AAAA-MM` | Presupuesto por categoría (se copia al mes siguiente) |
+| POST | `/api/budgets/copy-previous` | Copiar el presupuesto del mes anterior |
+| GET / POST / PATCH / DELETE | `/api/recurring` | Gastos fijos (se registran solos el día indicado) |
+| POST / DELETE | `/api/months/:mes/close` | Cerrar mes (`CARRY`, `SAVE`, `NONE`) / reabrir |
+| GET | `/api/savings` | Ahorro acumulado |
+| GET | `/api/alerts?month=AAAA-MM` | Avisos: diezmo pendiente, presupuesto al 80 %, cierre de mes, gastos fijos próximos |
 
 ## Reglas del diezmo
 
@@ -57,6 +63,13 @@ Todas las rutas (salvo auth) requieren sesión (cookie httpOnly). Montos = enter
 - Si editas un ingreso cuyo diezmo ya pagaste, lo pagado no se toca: la diferencia queda como **ajuste** (o como **saldo a favor** si bajó).
 - Cambiar el % solo afecta ingresos nuevos.
 - Disponible = ingresos − diezmo separado (pagado o no) − gastos.
+
+## Etapa 2: presupuesto, gastos fijos, cierre y alertas
+
+- **Presupuesto:** a cada categoría le asignas un monto. "Por asignar" = ingresos − diezmo − presupuestado; la meta es dejarlo en 0. Se copia solo al mes siguiente.
+- **Gastos fijos:** arriendo, suscripciones… se registran solos el día indicado (1–28). Si borras uno generado, no se vuelve a crear ese mes.
+- **Cierre de mes:** pasas el sobrante al mes siguiente (sin diezmo: ya se separó), lo envías a ahorro, o solo cierras. Un mes cerrado queda en solo lectura (los diezmos se pueden seguir marcando). Se puede reabrir.
+- **Alertas** en Inicio: diezmo pendiente hace más de 7 días, categoría al 80 % o excedida, gastaste más de lo disponible, mes anterior sin cerrar y gastos fijos de los próximos 3 días.
 
 ## Desplegar
 

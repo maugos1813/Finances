@@ -15,6 +15,10 @@ import { incomesRouter } from "./routes/incomes.js";
 import { tithesRouter } from "./routes/tithes.js";
 import { expensesRouter } from "./routes/expenses.js";
 import { summaryRouter } from "./routes/summary.js";
+import { budgetsRouter } from "./routes/budgets.js";
+import { recurringRouter } from "./routes/recurring.js";
+import { monthsRouter, savingsRouter } from "./routes/months.js";
+import { alertsRouter } from "./routes/alerts.js";
 
 const app = express();
 app.set("trust proxy", 1); // Render está detrás de un proxy
@@ -39,6 +43,11 @@ app.use("/api/incomes", requireAuth, incomesRouter);
 app.use("/api/tithes", requireAuth, tithesRouter);
 app.use("/api/expenses", requireAuth, expensesRouter);
 app.use("/api/summary", requireAuth, summaryRouter);
+app.use("/api/budgets", requireAuth, budgetsRouter);
+app.use("/api/recurring", requireAuth, recurringRouter);
+app.use("/api/months", requireAuth, monthsRouter);
+app.use("/api/savings", requireAuth, savingsRouter);
+app.use("/api/alerts", requireAuth, alertsRouter);
 app.use("/api", (_req, _res) => {
   throw new HttpError(404, "Ruta no encontrada");
 });

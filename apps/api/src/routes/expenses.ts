@@ -3,8 +3,16 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
 import { amountField, dateField, monthRange } from "../lib/dates.js";
+import { assertOpen, ensureRecurring, parseMonth } from "../lib/months.js";
 
 export const expensesRouter = Router();
+
+async function findExpense(userId: string, id: string) {
+  const e = await prisma.expense.findFirst({ where: { id, userId } });
+  if (!e) throw new HttpError(404, "Gasto no encontrado");
+  if (e.closeId) throw new HttpError(409, "Este déficit viene del cierre del mes anterior. Reabre ese mes para cambiarlo.");
+  return e;
+}
 
 const body = z.object({
   amount: amountField,
@@ -14,6 +22,7 @@ const body = z.object({
 });
 
 expensesRouter.get("/", async (req, res) => {
+  await ensureRecurring(req.userId, parseMonth(req.query.month));
   const expenses = await prisma.expense.findMany({
     where: { userId: req.userId, date: monthRange(req.query.month) },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -23,19 +32,22 @@ expensesRouter.get("/", async (req, res) => {
 
 expensesRouter.post("/", async (req, res) => {
   const data = parse(body, req.body);
+  await assertOpen(req.userId, data.date);
   const expense = await prisma.expense.create({ data: { ...data, userId: req.userId } });
   res.status(201).json({ expense });
 });
 
 expensesRouter.patch("/:id", async (req, res) => {
   const data = parse(body.partial(), req.body);
-  const { count } = await prisma.expense.updateMany({ where: { id: String(req.params.id), userId: req.userId }, data });
-  if (!count) throw new HttpError(404, "Gasto no encontrado");
+  const current = await findExpense(req.userId, String(req.params.id));
+  await assertOpen(req.userId, current.date, data.date);
+  await prisma.expense.update({ where: { id: current.id }, data });
   res.json({ expense: await prisma.expense.findUnique({ where: { id: String(req.params.id) } }) });
 });
 
 expensesRouter.delete("/:id", async (req, res) => {
-  const { count } = await prisma.expense.deleteMany({ where: { id: String(req.params.id), userId: req.userId } });
-  if (!count) throw new HttpError(404, "Gasto no encontrado");
+  const current = await findExpense(req.userId, String(req.params.id));
+  await assertOpen(req.userId, current.date);
+  await prisma.expense.delete({ where: { id: current.id } });
   res.status(204).end();
 });

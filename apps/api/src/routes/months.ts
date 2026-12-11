@@ -1,0 +1,67 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db.js";
+import { HttpError, parse } from "../lib/http.js";
+import { capitalize, ensureRecurring, isClosed, monthDate, monthName, monthTotals, parseMonth, shiftMonth, today } from "../lib/months.js";
+
+export const monthsRouter = Router();
+
+/**
+ * Cerrar un mes: congela sus ingresos y gastos y decide qué hacer con lo que sobró.
+ *  - CARRY: pasa el saldo al mes siguiente (como ingreso sin diezmo, o como gasto si fue déficit)
+ *  - SAVE:  lo envía a ahorro
+ *  - NONE:  solo cierra
+ */
+monthsRouter.post("/:month/close", async (req, res) => {
+  const month = parseMonth(req.params.month);
+  const { action } = parse(z.object({ action: z.enum(["CARRY", "SAVE", "NONE"]) }), req.body);
+  if (month > today().month) throw new HttpError(400, "No puedes cerrar un mes que aún no empieza");
+  if (await isClosed(req.userId, month)) throw new HttpError(409, "Este mes ya está cerrado");
+  const next = shiftMonth(month, 1);
+  if (action === "CARRY" && (await isClosed(req.userId, next)))
+    throw new HttpError(409, `No se puede pasar el saldo: ${monthName(next)} ya está cerrado`);
+
+  await ensureRecurring(req.userId, month);
+  const { available } = await monthTotals(req.userId, month);
+  if (action === "SAVE" && available <= 0) throw new HttpError(400, "No hay saldo positivo para enviar a ahorro");
+  const label = capitalize(monthName(month));
+
+  const close = await prisma.$transaction(async (tx) => {
+    const c = await tx.monthClose.create({ data: { userId: req.userId, month, available, action } });
+    if (action === "CARRY" && available > 0) {
+      await tx.income.create({
+        data: { userId: req.userId, amount: available, source: `Saldo de ${label}`, date: monthDate(next), titheRate: 0, closeId: c.id,
+          note: "Traspaso automático (el diezmo ya se separó el mes anterior)" },
+      });
+    }
+    if (action === "CARRY" && available < 0) {
+      await tx.expense.create({
+        data: { userId: req.userId, amount: -available, category: "Déficit", date: monthDate(next), closeId: c.id, note: `Déficit de ${label}` },
+      });
+    }
+    if (action === "SAVE") {
+      await tx.savingsEntry.create({ data: { userId: req.userId, amount: available, note: `Sobrante de ${label}`, closeId: c.id } });
+    }
+    return c;
+  });
+  res.status(201).json({ close });
+});
+
+/** Reabrir: deshace el traspaso o el ahorro de ese cierre. */
+monthsRouter.delete("/:month/close", async (req, res) => {
+  const month = parseMonth(req.params.month);
+  const close = await prisma.monthClose.findUnique({ where: { userId_month: { userId: req.userId, month } } });
+  if (!close) throw new HttpError(404, "Este mes no está cerrado");
+  const next = shiftMonth(month, 1);
+  if (close.action === "CARRY" && (await isClosed(req.userId, next)))
+    throw new HttpError(409, `Primero reabre ${monthName(next)}, que recibió el saldo de este mes`);
+  await prisma.monthClose.delete({ where: { id: close.id } }); // borra en cascada el traspaso/ahorro
+  res.status(204).end();
+});
+
+export const savingsRouter = Router();
+
+savingsRouter.get("/", async (req, res) => {
+  const entries = await prisma.savingsEntry.findMany({ where: { userId: req.userId }, orderBy: { createdAt: "desc" } });
+  res.json({ total: entries.reduce((s, e) => s + e.amount, 0), entries });
+});

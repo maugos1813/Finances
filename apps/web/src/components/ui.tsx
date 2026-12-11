@@ -132,6 +132,10 @@ const paths: Record<string, string> = {
   check: "m5 12 5 5 9-10",
   face: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1M15 9v1M12 9v4h-1M9 16c1.8 1.3 4.2 1.3 6 0",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  pie: "M12 3v9h9M12 3a9 9 0 1 0 9 9",
+  repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
 };
 
 export function Icon({ name, className = "size-5" }: { name: keyof typeof paths | string; className?: string }) {
@@ -139,5 +143,35 @@ export function Icon({ name, className = "size-5" }: { name: keyof typeof paths 
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
       <path d={paths[name]} />
     </svg>
+  );
+}
+
+/** Barra de progreso: verde < 80%, ámbar 80–100%, rojo > 100%. */
+export function Progress({ value, max }: { value: number; max: number }) {
+  const pct = max > 0 ? value / max : 0;
+  const color = pct > 1 ? "bg-red-500" : pct >= 0.8 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, pct * 100)}%` }} />
+    </div>
+  );
+}
+
+export function ClosedBanner() {
+  return (
+    <div className="flex items-center gap-2 rounded-xl bg-zinc-100 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+      <Icon name="lock" className="size-4" /> Mes cerrado: solo lectura. Puedes reabrirlo desde Inicio.
+    </div>
+  );
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between py-1 text-left text-sm">
+      <span>{label}</span>
+      <span className={`relative h-6 w-10 rounded-full transition ${checked ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"}`}>
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${checked ? "left-[1.125rem]" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }

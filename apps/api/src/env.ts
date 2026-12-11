@@ -16,6 +16,8 @@ const schema = z.object({
   APP_ORIGIN: z.url("Falta APP_ORIGIN (la URL de la app, p. ej. https://tu-app.onrender.com)"),
   RP_ID: z.string().min(1, "Falta RP_ID (el dominio de la app, p. ej. tu-app.onrender.com)"),
   SESSION_HOURS: z.coerce.number().positive().default(12),
+  /// Zona horaria para saber "qué día es hoy" (gastos fijos, alertas)
+  APP_TIMEZONE: z.string().default("Europe/Madrid"),
   R2_ACCOUNT_ID: z.string().optional().default(""),
   R2_ACCESS_KEY_ID: z.string().optional().default(""),
   R2_SECRET_ACCESS_KEY: z.string().optional().default(""),

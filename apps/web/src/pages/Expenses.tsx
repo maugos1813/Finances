@@ -2,8 +2,9 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
-import type { Expense } from "../lib/types";
-import { AmountInput, Chips, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import type { Budgets, Expense } from "../lib/types";
+import { useMonthClosed } from "../lib/useMonthClosed";
+import { AmountInput, Chips, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
 
 export const CATEGORIES = ["Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
 
@@ -11,6 +12,7 @@ export function Expenses() {
   const { month } = useApp();
   const { data, error, reload } = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then((r) => r.data.expenses), [month]);
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
+  const closed = useMonthClosed();
 
   const groups = new Map<string, Expense[]>();
   data?.forEach((e) => groups.set(isoDay(e.date), [...(groups.get(isoDay(e.date)) ?? []), e]));
@@ -22,6 +24,7 @@ export function Expenses() {
         <h1 className="text-2xl font-semibold tracking-tight">Gastos</h1>
         {total > 0 && <Money value={total} className="text-sm text-zinc-500" />}
       </div>
+      {closed && <ClosedBanner />}
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
       {data?.length === 0 && <Empty title="Sin gastos este mes" text="Registra cada gasto en segundos con el botón +." />}
 
@@ -31,9 +34,16 @@ export function Expenses() {
           <ul className="card divide-y divide-zinc-100 dark:divide-zinc-800">
             {items.map((e) => (
               <li key={e.id}>
-                <button onClick={() => setEditing(e)} className="flex w-full items-center justify-between px-4 py-3 text-left">
+                <button
+                  onClick={() => setEditing(e)}
+                  disabled={closed || Boolean(e.closeId)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left"
+                >
                   <div>
-                    <p className="text-sm font-medium">{e.category}</p>
+                    <p className="text-sm font-medium">
+                      {e.category}
+                      {e.recurringId && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 align-middle text-[11px] font-normal text-zinc-500 dark:bg-zinc-800">Fijo</span>}
+                    </p>
                     {e.note && <p className="text-xs text-zinc-500">{e.note}</p>}
                   </div>
                   <Money value={-e.amount} className="text-sm font-medium" />
@@ -44,13 +54,14 @@ export function Expenses() {
         </section>
       ))}
 
-      <Fab label="Gasto" onClick={() => setEditing("new")} />
+      {!closed && <Fab label="Gasto" onClick={() => setEditing("new")} />}
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
         {editing !== null && (
           <ExpenseForm
             key={editing === "new" ? "new" : editing.id}
             editing={editing === "new" ? null : editing}
             defaultDate={defaultDateFor(month)}
+            month={month}
             onSaved={() => {
               setEditing(null);
               reload();
@@ -62,7 +73,8 @@ export function Expenses() {
   );
 }
 
-function ExpenseForm({ editing, defaultDate, onSaved }: { editing: Expense | null; defaultDate: string; onSaved: () => void }) {
+function ExpenseForm({ editing, defaultDate, month, onSaved }: { editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
+  const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month]);
   const [amount, setAmount] = useState(editing?.amount ?? 0);
   const [category, setCategory] = useState(editing?.category ?? "Comida");
   const [note, setNote] = useState(editing?.note ?? "");
@@ -104,6 +116,7 @@ function ExpenseForm({ editing, defaultDate, onSaved }: { editing: Expense | nul
       <div>
         <span className="label">Categoría</span>
         <Chips options={CATEGORIES} value={category} onChange={setCategory} />
+        <BudgetHint budgets={budgets.data} category={category} adding={amount - (editing?.category === category ? editing.amount : 0)} />
       </div>
       <input className="field" placeholder="Nota (opcional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
       <label className="block">
@@ -120,5 +133,17 @@ function ExpenseForm({ editing, defaultDate, onSaved }: { editing: Expense | nul
         </button>
       )}
     </form>
+  );
+}
+
+/** "Te quedan $X en Comida" mientras registras el gasto. */
+function BudgetHint({ budgets, category, adding }: { budgets: Budgets | null; category: string; adding: number }) {
+  const item = budgets?.items.find((i) => i.category === category);
+  if (!item || item.budget === 0) return null;
+  const left = item.budget - item.spent - Math.max(0, adding);
+  return (
+    <p className={`mt-2 text-xs ${left < 0 ? "text-red-600" : "text-zinc-500"}`}>
+      {left < 0 ? <>Con este gasto te pasas por <Money value={-left} /> en {category}</> : <>Te quedarán <Money value={left} /> en {category}</>}
+    </p>
   );
 }

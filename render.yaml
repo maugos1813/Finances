@@ -24,6 +24,9 @@ services:
         generateValue: true
       - key: SESSION_HOURS
         value: "12"
+      # Para saber "qué día es hoy" (gastos fijos y alertas)
+      - key: APP_TIMEZONE
+        value: Europe/Madrid
       # APP_ORIGIN y RP_ID se toman solos de la URL que asigna Render.
       # Agrégalas solo si más adelante usas un dominio propio.
       - key: R2_ACCOUNT_ID

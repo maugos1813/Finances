@@ -5,7 +5,8 @@ import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
 import { compressImage } from "../lib/image";
 import { calcTithe, formatPercent } from "../lib/money";
 import type { Income, Tithe } from "../lib/types";
-import { AmountInput, Chips, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import { AmountInput, Chips, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import { useMonthClosed } from "../lib/useMonthClosed";
 
 const SOURCES = ["Estipendio", "Ingreso extra", "Regalo", "Reembolso"];
 
@@ -13,15 +14,19 @@ export function Incomes() {
   const { month } = useApp();
   const { data, error, reload } = useAsync(() => api.get<{ incomes: Income[] }>("/incomes", { params: { month } }).then((r) => r.data.incomes), [month]);
   const [editing, setEditing] = useState<Income | "new" | null>(null);
+  const closed = useMonthClosed();
 
   return (
     <div className="space-y-3">
       <h1 className="px-1 pt-2 text-2xl font-semibold tracking-tight">Ingresos</h1>
+      {closed && <ClosedBanner />}
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
       {data?.length === 0 && <Empty title="Aún no registras ingresos este mes" text="Agrega tu estipendio y separaremos el diezmo automáticamente." />}
-      {data?.map((income) => <IncomeCard key={income.id} income={income} onEdit={() => setEditing(income)} onChange={reload} />)}
+      {data?.map((income) => (
+        <IncomeCard key={income.id} income={income} onEdit={closed || income.closeId ? undefined : () => setEditing(income)} onChange={reload} />
+      ))}
 
-      <Fab label="Ingreso" onClick={() => setEditing("new")} />
+      {!closed && <Fab label="Ingreso" onClick={() => setEditing("new")} />}
       <IncomeForm
         income={editing}
         onClose={() => setEditing(null)}
@@ -34,12 +39,15 @@ export function Incomes() {
   );
 }
 
-function IncomeCard({ income, onEdit, onChange }: { income: Income; onEdit: () => void; onChange: () => void }) {
+function IncomeCard({ income, onEdit, onChange }: { income: Income; onEdit?: () => void; onChange: () => void }) {
   return (
     <article className="card overflow-hidden">
-      <button onClick={onEdit} className="flex w-full items-start justify-between p-4 text-left">
+      <button onClick={onEdit} disabled={!onEdit} className="flex w-full items-start justify-between p-4 text-left">
         <div>
-          <p className="font-medium">{income.source}</p>
+          <p className="font-medium">
+            {income.source}
+            {income.closeId && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 align-middle text-[11px] font-normal text-zinc-500 dark:bg-zinc-800">Traspaso</span>}
+          </p>
           <p className="text-sm text-zinc-500">
             {shortDate(income.date)}
             {income.note ? ` · ${income.note}` : ""}

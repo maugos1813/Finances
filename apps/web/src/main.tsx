@@ -9,6 +9,7 @@ import { Home } from "./pages/Home";
 import { Incomes } from "./pages/Incomes";
 import { Expenses } from "./pages/Expenses";
 import { Settings } from "./pages/Settings";
+import { Budget } from "./pages/Budget";
 
 function Router() {
   const { user, loading } = useApp();
@@ -20,6 +21,7 @@ function Router() {
         <Route index element={<Home />} />
         <Route path="ingresos" element={<Incomes />} />
         <Route path="gastos" element={<Expenses />} />
+        <Route path="presupuesto" element={<Budget />} />
         <Route path="ajustes" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

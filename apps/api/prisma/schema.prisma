@@ -23,6 +23,10 @@ model User {
   incomes      Income[]
   tithes       Tithe[]
   expenses     Expense[]
+  budgets      Budget[]
+  recurring    Recurring[]
+  closes       MonthClose[]
+  savings      SavingsEntry[]
 }
 
 /// Credencial biométrica (Face ID / huella) registrada vía WebAuthn.
@@ -52,6 +56,9 @@ model Income {
   note      String?
   createdAt DateTime @default(now())
   tithes    Tithe[]
+  /// Si viene del cierre del mes anterior (traspaso de saldo), no lleva diezmo.
+  closeId   String?
+  close     MonthClose? @relation(fields: [closeId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
 }
@@ -81,14 +88,94 @@ model Tithe {
 }
 
 model Expense {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amount    Int
-  category  String
-  note      String?
-  date      DateTime @db.Date
-  createdAt DateTime @default(now())
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Int
+  category    String
+  note        String?
+  date        DateTime   @db.Date
+  createdAt   DateTime   @default(now())
+  /// Gasto creado automáticamente por un gasto fijo
+  recurringId String?
+  recurring   Recurring? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  /// Déficit traspasado desde el cierre del mes anterior
+  closeId     String?
+  close       MonthClose? @relation(fields: [closeId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
+}
+
+/// Presupuesto mensual por categoría. Al abrir un mes sin presupuesto se copia el del mes anterior.
+model Budget {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month    String // "AAAA-MM"
+  category String
+  amount   Int
+
+  @@unique([userId, month, category])
+}
+
+/// Gasto fijo (arriendo, suscripciones…): se registra solo cada mes el día indicado.
+model Recurring {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount     Int
+  category   String
+  note       String
+  dayOfMonth Int // 1–28
+  active     Boolean        @default(true)
+  startMonth String // "AAAA-MM": primer mes en que aplica
+  createdAt  DateTime       @default(now())
+  expenses   Expense[]
+  runs       RecurringRun[]
+
+  @@index([userId])
+}
+
+/// Marca que un gasto fijo ya se generó en un mes (aunque después borres ese gasto, no se vuelve a crear).
+model RecurringRun {
+  recurringId String
+  recurring   Recurring @relation(fields: [recurringId], references: [id], onDelete: Cascade)
+  month       String
+
+  @@id([recurringId, month])
+}
+
+enum CloseAction {
+  CARRY // pasa el saldo al mes siguiente
+  SAVE  // envía el saldo a ahorro
+  NONE  // solo cierra
+}
+
+model MonthClose {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month     String
+  /// Disponible al momento de cerrar (puede ser negativo)
+  available Int
+  action    CloseAction
+  closedAt  DateTime       @default(now())
+  incomes   Income[]
+  expenses  Expense[]
+  savings   SavingsEntry[]
+
+  @@unique([userId, month])
+}
+
+model SavingsEntry {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  note      String
+  closeId   String?
+  close     MonthClose? @relation(fields: [closeId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@index([userId])
 }
