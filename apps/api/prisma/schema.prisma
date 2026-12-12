@@ -30,6 +30,7 @@ model User {
   goals        SavingsGoal[]
   devices      Device[]
   categories   Category[]
+  shopping     ShoppingGroup[]
 }
 
 /// Un iPhone con Face ID activado: guarda (cifrado por Face ID) un token largo
@@ -43,9 +44,40 @@ model Category {
   name      String
   position  Int      @default(0)
   createdAt DateTime @default(now())
+  shopping  ShoppingGroup[]
 
   @@unique([userId, name])
   @@index([userId, position])
+}
+
+/// Lista de compras de una categoría: grupos (p. ej. Proteínas) con monto semanal.
+model ShoppingGroup {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  /// Monto semanal en unidad mínima
+  weekly     Int            @default(0)
+  position   Int            @default(0)
+  createdAt  DateTime       @default(now())
+  items      ShoppingItem[]
+
+  @@index([userId, categoryId, position])
+}
+
+/// Producto de la lista; "checked" = ya comprado esta semana.
+model ShoppingItem {
+  id        String        @id @default(cuid())
+  groupId   String
+  group     ShoppingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name      String
+  checked   Boolean       @default(false)
+  position  Int           @default(0)
+  createdAt DateTime      @default(now())
+
+  @@index([groupId, position])
 }
 
 model Device {

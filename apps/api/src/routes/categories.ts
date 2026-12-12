@@ -130,6 +130,7 @@ categoriesRouter.delete("/:id", async (req, res) => {
       });
     }
     await tx.budget.deleteMany({ where: { userId, category: cat.name } });
+    await tx.shoppingGroup.updateMany({ where: { userId, categoryId: cat.id }, data: { categoryId: target.id } });
     await tx.category.delete({ where: { id: cat.id } });
   });
   res.status(204).end();

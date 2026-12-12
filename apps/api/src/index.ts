@@ -22,6 +22,7 @@ import { savingsRouter } from "./routes/savings.js";
 import { historyRouter, exportRouter } from "./routes/history.js";
 import { alertsRouter } from "./routes/alerts.js";
 import { categoriesRouter } from "./routes/categories.js";
+import { shoppingRouter } from "./routes/shopping.js";
 
 const app = express();
 app.set("trust proxy", 1); // Render está detrás de un proxy
@@ -70,6 +71,7 @@ app.use("/api/months", requireAuth, monthsRouter);
 app.use("/api/savings", requireAuth, savingsRouter);
 app.use("/api/alerts", requireAuth, alertsRouter);
 app.use("/api/categories", requireAuth, categoriesRouter);
+app.use("/api/shopping", requireAuth, shoppingRouter);
 app.use("/api/history", requireAuth, historyRouter);
 app.use("/api/export", requireAuth, exportRouter);
 app.use("/api", (_req, _res) => {

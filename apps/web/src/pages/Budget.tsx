@@ -9,6 +9,8 @@ import { AmountInput, ErrorText, Icon, Money, Progress, Sheet, Toggle, useAsync 
 import { TITHE_CATEGORY } from "./Expenses";
 import { CategoryPicker } from "../components/Categories";
 import { useCategories } from "../lib/categories";
+import { ShoppingList } from "../components/ShoppingList";
+import { useNavigate } from "react-router";
 
 export function Budget() {
   const { month } = useApp();
@@ -18,6 +20,12 @@ export function Budget() {
   const [editing, setEditing] = useState<BudgetItem | null>(null);
   const [editingRec, setEditingRec] = useState<Recurring | "new" | "tithe" | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [tab, setTab] = useState<"budget" | "list">(() => (localStorage.getItem("finanzas.categoryTab") === "list" ? "list" : "budget"));
+  const navigate = useNavigate();
+  const chooseTab = (t: "budget" | "list") => {
+    setTab(t);
+    localStorage.setItem("finanzas.categoryTab", t);
+  };
 
   const data = budgets.data;
   const withBudget = data?.items.filter((i) => i.budget > 0 || i.spent > 0) ?? [];
@@ -132,8 +140,29 @@ export function Budget() {
         </ul>
       </section>
 
-      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing ? `Presupuesto: ${editing.category}` : ""}>
+      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing?.category ?? ""}>
         {editing && (
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm dark:bg-zinc-800">
+            {(["budget", "list"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => chooseTab(t)}
+                className={`rounded-lg py-1.5 font-medium transition ${tab === t ? "bg-white shadow-sm dark:bg-zinc-950" : "text-zinc-500"}`}
+              >
+                {t === "budget" ? "Presupuesto" : "Lista de compras"}
+              </button>
+            ))}
+          </div>
+        )}
+        {editing && tab === "list" && (
+          <ShoppingList
+            category={editing.category}
+            monthly={editing.budget}
+            onRegister={() => navigate("/gastos", { state: { widgetCategory: editing.category } })}
+          />
+        )}
+        {editing && tab === "budget" && (
           <BudgetForm
             key={editing.category}
             item={editing}
