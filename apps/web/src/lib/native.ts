@@ -77,8 +77,29 @@ export async function forgetDevice() {
 // Con el teclado abierto la vista se achica (no se desplaza), así el encabezado no se mete bajo la
 // isla dinámica; la barra inferior se oculta mientras escribes.
 export function setupKeyboard() {
-  if (!isNative) return;
   const root = document.documentElement;
-  Keyboard.addListener("keyboardWillShow", () => root.classList.add("keyboard-open"));
-  Keyboard.addListener("keyboardWillHide", () => root.classList.remove("keyboard-open"));
+  const vv = window.visualViewport;
+  let pluginHeight = 0;
+  // --kb = cuánto de la ventana tapa el teclado. Los paneles inferiores se apoyan encima.
+  // Se calcula de dos formas y se usa la mayor; si la vista ya se achicó sola, ambas dan 0.
+  const update = () => {
+    const fromViewport = vv ? window.innerHeight - vv.height - vv.offsetTop : 0;
+    const fromPlugin = pluginHeight - (window.screen.height - window.innerHeight);
+    root.style.setProperty("--kb", `${Math.max(0, Math.round(Math.max(fromViewport, fromPlugin)))}px`);
+  };
+  vv?.addEventListener("resize", update);
+  vv?.addEventListener("scroll", update);
+  if (!isNative) return;
+  Keyboard.addListener("keyboardWillShow", (info) => {
+    pluginHeight = info.keyboardHeight;
+    root.classList.add("keyboard-open");
+    update();
+  });
+  Keyboard.addListener("keyboardDidShow", update);
+  Keyboard.addListener("keyboardWillHide", () => {
+    pluginHeight = 0;
+    root.classList.remove("keyboard-open");
+    update();
+  });
+  Keyboard.addListener("keyboardDidHide", update);
 }
