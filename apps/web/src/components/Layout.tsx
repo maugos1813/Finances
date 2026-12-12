@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useApp } from "../lib/app";
 import { currentMonth, monthLabel, shiftMonth } from "../lib/dates";
+import { AlertsBell } from "./Alerts";
 import { Icon } from "./ui";
 
 const tabs = [
@@ -31,9 +32,12 @@ export function Layout() {
             <Icon name="right" />
           </button>
         </div>
-        <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={toggleHidden} aria-label={hidden ? "Mostrar montos" : "Ocultar montos"}>
-          <Icon name={hidden ? "eyeOff" : "eye"} />
-        </button>
+        <div className="flex items-center">
+          <AlertsBell />
+          <button className="rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800" onClick={toggleHidden} aria-label={hidden ? "Mostrar montos" : "Ocultar montos"}>
+            <Icon name={hidden ? "eyeOff" : "eye"} />
+          </button>
+        </div>
       </header>
 
       <main className="px-4 pt-2">

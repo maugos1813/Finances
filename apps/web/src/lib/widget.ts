@@ -32,7 +32,7 @@ export function useBudgetWidget(user: User | null, loading: boolean, hidden: boo
         if (item.budget <= 0) return { name: item.category, budget: 0, days: [] };
         const totals = Array<number>(days).fill(0);
         for (const expense of data.expenses) {
-          if (expense.category === item.category) totals[Number(isoDay(expense.date).slice(-2)) - 1] += expense.amount;
+          if (expense.category === item.category && expense.paid) totals[Number(isoDay(expense.date).slice(-2)) - 1] += expense.amount;
         }
         const spent = totals.reduce((sum, amount) => sum + amount, 0);
         return { name: item.category, budget: item.budget, days: totals.map((amount, index) => dailyBudget(item.budget, spent, amount, days - index)) };

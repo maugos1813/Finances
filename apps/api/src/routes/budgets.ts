@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { parse } from "../lib/http.js";
 import { userCategories } from "./categories.js";
-import { ensureBudgets, ensureRecurring, monthTotals, parseMonth } from "../lib/months.js";
+import { ensureBudgets, ensureRecurring, monthTotals, parseMonth, spentByCategory } from "../lib/months.js";
 
 export const budgetsRouter = Router();
 
@@ -15,19 +15,21 @@ export const budgetsRouter = Router();
 budgetsRouter.get("/", async (req, res) => {
   const month = parseMonth(req.query.month);
   await Promise.all([ensureBudgets(req.userId, month), ensureRecurring(req.userId, month)]);
-  const [budgets, totals, own] = await Promise.all([
+  const [budgets, totals, own, spent] = await Promise.all([
     prisma.budget.findMany({ where: { userId: req.userId, month } }),
     monthTotals(req.userId, month),
     userCategories(req.userId),
+    spentByCategory(req.userId, month),
   ]);
-  const spentBy = new Map(totals.byCategory.map((c) => [c.category, c.amount]));
   const budgetBy = new Map(budgets.map((b) => [b.category, b.amount]));
-  const categories = [...new Set([...own.map((c) => c.name), ...budgetBy.keys(), ...spentBy.keys()])];
+  const categories = [...new Set([...own.map((c) => c.name), ...budgetBy.keys(), ...spent.paid.keys(), ...spent.pending.keys()])];
 
+  // spent = lo pagado; pending = gastos fijos agendados sin pagar (no cuentan como gastado)
   const items = categories.map((category) => ({
     category,
     budget: budgetBy.get(category) ?? 0,
-    spent: spentBy.get(category) ?? 0,
+    spent: spent.paid.get(category) ?? 0,
+    pending: spent.pending.get(category) ?? 0,
   }));
   const budgetTotal = items.reduce((s, i) => s + i.budget, 0);
   const afterTithe = totals.income - totals.tithe.total;

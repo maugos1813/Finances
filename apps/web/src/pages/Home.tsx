@@ -4,21 +4,25 @@ import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { biometricLabel, canUseBiometrics, registerPasskey } from "../lib/passkeys";
 import { faceIdEnabled, isNative } from "../lib/native";
-import type { Alert, SummaryV2 } from "../lib/types";
+import type { SummaryV2 } from "../lib/types";
 import { monthLabel } from "../lib/dates";
 import { ErrorText, Icon, Money, useAsync } from "../components/ui";
 import { CloseMonthSheet } from "../components/CloseMonth";
+import { notifyChanged } from "../components/Alerts";
 
 export function Home() {
   const { month, user } = useApp();
   const { data, error, reload } = useAsync(() => api.get<SummaryV2>("/summary", { params: { month } }).then((r) => r.data), [month]);
-  const alerts = useAsync(() => api.get<{ alerts: Alert[] }>("/alerts", { params: { month } }).then((r) => r.data.alerts), [month]);
   const [closing, setClosing] = useState<string | null>(null);
   const [reopenError, setReopenError] = useState("");
   const refresh = () => {
     reload();
-    alerts.reload();
+    notifyChanged(); // la campanita recalcula sus avisos
   };
+  useEffect(() => {
+    window.addEventListener("finanzas:changed", reload);
+    return () => window.removeEventListener("finanzas:changed", reload);
+  }, [reload]);
 
   async function reopen() {
     if (!confirm(`¿Reabrir ${monthLabel(month).toLowerCase()}? Se deshará el traspaso o ahorro que hiciste al cerrarlo.`)) return;
@@ -59,16 +63,6 @@ export function Home() {
           </Link>
         )}
       </section>
-
-      {alerts.data && alerts.data.length > 0 && (
-        <ul className="space-y-2">
-          {alerts.data.map((a) => (
-            <li key={a.id}>
-              <AlertCard alert={a} onClose={setClosing} />
-            </li>
-          ))}
-        </ul>
-      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Link to="/ingresos" className="card p-4">
@@ -137,31 +131,6 @@ export function Home() {
       />
     </div>
   );
-}
-
-const levelStyles = {
-  danger: "bg-red-50 text-red-900 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900",
-  warning: "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900",
-  info: "bg-white text-zinc-900 ring-zinc-200/70 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-800",
-};
-
-function AlertCard({ alert, onClose }: { alert: Alert; onClose: (month: string) => void }) {
-  const body = (
-    <div className={`flex items-start justify-between gap-3 rounded-2xl p-3.5 ring-1 ${levelStyles[alert.level]}`}>
-      <div className="flex gap-2.5">
-        <Icon name="bell" className="mt-0.5 size-4 shrink-0 opacity-60" />
-        <div>
-          <p className="text-sm font-medium">{alert.title}</p>
-          <p className="text-xs opacity-75">{alert.text}</p>
-        </div>
-      </div>
-      {alert.amount !== undefined && <Money value={alert.amount} className="shrink-0 text-sm font-semibold" />}
-      {alert.action && <span className="shrink-0 rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900">Cerrar</span>}
-    </div>
-  );
-  if (alert.action) return <button className="block w-full text-left" onClick={() => onClose(alert.action!.month)}>{body}</button>;
-  if (alert.link) return <Link to={alert.link} className="block">{body}</Link>;
-  return body;
 }
 
 function BiometricBanner() {

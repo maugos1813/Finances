@@ -22,7 +22,8 @@ export type Summary = {
 
 export type MonthClose = { action: "CARRY" | "SAVE" | "NONE"; available: number; closedAt: string };
 export type SummaryV2 = Summary & { saved: number; budgetTotal: number; savingsTotal: number; closed: MonthClose | null };
-export type BudgetItem = { category: string; budget: number; spent: number };
+/** spent = lo pagado; pending = gastos fijos agendados aún sin pagar (no cuentan como gastado). */
+export type BudgetItem = { category: string; budget: number; spent: number; pending: number };
 export type Budgets = { month: string; items: BudgetItem[]; budgetTotal: number; afterTithe: number; saved: number; toAssign: number; unbudgetedSpent: number };
 export type Recurring = { id: string; amount: number; category: string; note: string; dayOfMonth: number; active: boolean; startMonth: string };
 export type Alert = {

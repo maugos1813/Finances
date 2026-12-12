@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { TITHE_CATEGORY, capitalize, ensureBudgets, ensureRecurring, monthName, monthOf, monthTotals, parseMonth, shiftMonth, today } from "../lib/months.js";
+import { TITHE_CATEGORY, capitalize, ensureBudgets, ensureRecurring, monthName, monthOf, monthTotals, parseMonth, shiftMonth, spentByCategory, today } from "../lib/months.js";
 
 export const alertsRouter = Router();
 
@@ -91,9 +91,9 @@ alertsRouter.get("/", async (req, res) => {
 
   // 5) Presupuesto por categoría al 80% o excedido
   const budgets = await prisma.budget.findMany({ where: { userId, month, amount: { gt: 0 } } });
-  const spentBy = new Map(totals.byCategory.map((c) => [c.category, c.amount]));
+  const { paid } = await spentByCategory(userId, month); // solo lo pagado: lo agendado no es gasto todavía
   for (const b of budgets) {
-    const spent = spentBy.get(b.category) ?? 0;
+    const spent = paid.get(b.category) ?? 0;
     const pct = spent / b.amount;
     if (pct > 1) alerts.push({ id: `budget-${b.category}`, level: "danger", title: `${b.category}: presupuesto excedido`, text: `Llevas ${Math.round(pct * 100)}% de lo presupuestado.`, link: "/presupuesto" });
     else if (pct >= 0.8) alerts.push({ id: `budget-${b.category}`, level: "warning", title: `${b.category}: ${Math.round(pct * 100)}% usado`, text: "Te queda poco en esta categoría.", link: "/presupuesto" });

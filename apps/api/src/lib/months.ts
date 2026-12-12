@@ -92,6 +92,21 @@ export async function ensureBudgets(userId: string, month: string) {
   });
 }
 
+/**
+ * Gastado por categoría para los presupuestos: solo lo pagado (gastos registrados y productos marcados).
+ * Los gastos fijos aún sin pagar van aparte como "pendiente": están agendados, no gastados.
+ */
+export async function spentByCategory(userId: string, month: string) {
+  const rows = await prisma.expense.groupBy({ by: ["category", "paid"], where: { userId, date: rangeOf(month) }, _sum: { amount: true } });
+  const paid = new Map<string, number>();
+  const pending = new Map<string, number>();
+  for (const r of rows) {
+    const map = r.paid ? paid : pending;
+    map.set(r.category, (map.get(r.category) ?? 0) + (r._sum.amount ?? 0));
+  }
+  return { paid, pending };
+}
+
 /** Totales del mes. Disponible = ingresos − diezmo separado (antiguo) − gastos − ahorrado en el mes. */
 export async function monthTotals(userId: string, month: string) {
   const range = rangeOf(month);

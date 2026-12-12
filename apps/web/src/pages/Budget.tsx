@@ -76,6 +76,7 @@ export function Budget() {
                 </div>
                 <p className={`mt-1 text-xs ${i.spent > i.budget ? "text-red-600" : "text-zinc-500"}`}>
                   {i.spent > i.budget ? <>Excedido por <Money value={i.spent - i.budget} /></> : <>Quedan <Money value={i.budget - i.spent} /></>}
+                  {i.pending > 0 && <span className="text-zinc-400"> · <Money value={i.pending} /> agendado sin pagar</span>}
                 </p>
               </button>
             </li>
@@ -193,7 +194,10 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
   const [amount, setAmount] = useState(item.budget);
   const day = todayISO();
   const expenses = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then(r => r.data.expenses), [month]);
-  const categoryExpenses = expenses.data?.filter(e => e.category === item.category) ?? [];
+  const all = expenses.data?.filter(e => e.category === item.category) ?? [];
+  // Solo lo pagado cuenta como gastado; los gastos fijos sin pagar se listan aparte
+  const categoryExpenses = all.filter(e => e.paid);
+  const scheduled = all.filter(e => !e.paid);
   const sum = (rows: Expense[]) => rows.reduce((total, e) => total + e.amount, 0);
   const days = remainingDays(month, day.startsWith(month) ? Number(day.slice(-2)) : 1);
   const preview = dailyBudget(amount, sum(categoryExpenses), sum(categoryExpenses.filter(e => e.date.startsWith(day))), days);
@@ -226,6 +230,20 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
         )}
       </p>
       <p className="text-center text-xs text-zinc-400">Se aplica a este mes y se copia a los meses siguientes.</p>
+      {scheduled.length > 0 && (
+        <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="font-medium">Agendado sin pagar (no cuenta como gastado)</p>
+          <ul className="mt-1">
+            {scheduled.map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 py-0.5">
+                <span className="opacity-75">{shortDate(e.date)}{e.note ? ` · ${e.note}` : ""} · gasto fijo</span>
+                <Money value={e.amount} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs opacity-75">Cuenta cuando lo marques como pagado en Gastos. Si ya lo llevas con la lista de compras, borra o pausa ese gasto fijo.</p>
+        </div>
+      )}
       {categoryExpenses.length > 0 && (
         <details className="rounded-xl bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/50">
           <summary className="cursor-pointer text-zinc-500">
