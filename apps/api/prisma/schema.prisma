@@ -67,19 +67,34 @@ model ShoppingGroup {
   @@index([userId, categoryId, position])
 }
 
-/// Producto de la lista; "checked" = ya comprado esta semana.
+/// Producto de la lista. Lo comprado se guarda por semana en ShoppingCheck.
 model ShoppingItem {
-  id        String        @id @default(cuid())
+  id        String          @id @default(cuid())
   groupId   String
-  group     ShoppingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  group     ShoppingGroup   @relation(fields: [groupId], references: [id], onDelete: Cascade)
   name      String
-  checked   Boolean       @default(false)
-  /// Precio estimado en unidad mínima; al marcarlo se descuenta del monto semanal del grupo
-  price     Int           @default(0)
-  position  Int           @default(0)
-  createdAt DateTime      @default(now())
+  /// Precio estimado en unidad mínima; al marcarlo se descuenta de la semana
+  price     Int             @default(0)
+  position  Int             @default(0)
+  createdAt DateTime        @default(now())
+  checks    ShoppingCheck[]
 
   @@index([groupId, position])
+}
+
+/// Producto comprado en una semana del mes. "week" = primer día de la semana dentro del mes (YYYY-MM-DD):
+/// las semanas van de lunes a domingo y se cortan en el cambio de mes.
+model ShoppingCheck {
+  id        String       @id @default(cuid())
+  itemId    String
+  item      ShoppingItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  week      String
+  /// Precio al marcarlo
+  price     Int
+  createdAt DateTime     @default(now())
+
+  @@unique([itemId, week])
+  @@index([week])
 }
 
 model Device {

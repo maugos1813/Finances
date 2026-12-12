@@ -1,5 +1,5 @@
 import { dailyBudget, remainingDays } from "../lib/dailyBudget";
-import { todayISO } from "../lib/dates";
+import { shortDate, todayISO } from "../lib/dates";
 import type { Expense } from "../lib/types";
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
@@ -28,8 +28,8 @@ export function Budget() {
   };
 
   const data = budgets.data;
-  const withBudget = data?.items.filter((i) => i.budget > 0 || i.spent > 0) ?? [];
-  const empty = data?.items.filter((i) => i.budget === 0 && i.spent === 0) ?? [];
+  const withBudget = data?.items.filter((i) => i.budget > 0) ?? [];
+  const empty = data?.items.filter((i) => i.budget === 0) ?? [];
 
   return (
     <div className="space-y-4">
@@ -70,17 +70,15 @@ export function Budget() {
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium">{i.category}</span>
                   <span className="text-sm text-zinc-500">
-                    <Money value={i.spent} /> {i.budget > 0 && <>de <Money value={i.budget} /></>}
+                    <Money value={i.spent} /> de <Money value={i.budget} />
                   </span>
                 </div>
                 <div className="mt-2">
-                  {i.budget > 0 ? <Progress value={i.spent} max={i.budget} /> : <p className="text-xs text-amber-600">Sin presupuesto: toca para asignar</p>}
+                  <Progress value={i.spent} max={i.budget} />
                 </div>
-                {i.budget > 0 && (
-                  <p className={`mt-1 text-xs ${i.spent > i.budget ? "text-red-600" : "text-zinc-500"}`}>
-                    {i.spent > i.budget ? <>Excedido por <Money value={i.spent - i.budget} /></> : <>Quedan <Money value={i.budget - i.spent} /></>}
-                  </p>
-                )}
+                <p className={`mt-1 text-xs ${i.spent > i.budget ? "text-red-600" : "text-zinc-500"}`}>
+                  {i.spent > i.budget ? <>Excedido por <Money value={i.spent - i.budget} /></> : <>Quedan <Money value={i.budget - i.spent} /></>}
+                </p>
               </button>
             </li>
           ))}
@@ -230,6 +228,21 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
         )}
       </p>
       <p className="text-center text-xs text-zinc-400">Se aplica a este mes y se copia a los meses siguientes.</p>
+      {categoryExpenses.length > 0 && (
+        <details className="rounded-xl bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/50">
+          <summary className="cursor-pointer text-zinc-500">
+            De dónde sale lo gastado: {categoryExpenses.length} {categoryExpenses.length === 1 ? "gasto" : "gastos"} de {item.category}
+          </summary>
+          <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+            {categoryExpenses.map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 py-1.5">
+                <span className="text-zinc-500">{shortDate(e.date)}{e.note ? ` · ${e.note}` : ""}</span>
+                <Money value={e.amount} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <ErrorText>{error}</ErrorText>
       <button className="btn btn-primary w-full py-3.5" disabled={busy}>Guardar</button>
       {item.budget > 0 && (

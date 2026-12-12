@@ -2,13 +2,12 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { fractionDigits } from "../lib/money";
+import { monthLabel } from "../lib/dates";
+import { accruedBudgets, defaultWeekIndex, monthWeeks } from "../lib/weeks";
 import { AmountInput, ErrorText, Icon, Money, Sheet, useAsync } from "./ui";
 
-type Item = { id: string; name: string; checked: boolean; price: number };
+type Item = { id: string; name: string; price: number; bought: { week: string; price: number }[] };
 type Group = { id: string; name: string; weekly: number; items: Item[] };
-
-/** Un mes tiene ~4,33 semanas (52 / 12). */
-export const weeklyOf = (monthly: number) => Math.round((monthly * 12) / 52);
 
 /** Plantilla de alimentación (montos semanales en euros). */
 const FOOD_TEMPLATE = [
@@ -20,10 +19,18 @@ const FOOD_TEMPLATE = [
   { name: "🛒 Extras", euros: 4 },
 ];
 
-/** Lista de compras de una categoría: grupos con monto semanal y productos con casilla. */
+const boughtIn = (item: Item, week: string) => item.bought.find((b) => b.week === week);
+
+/**
+ * Lista de compras de una categoría, ordenada por las semanas del mes.
+ * Cada semana recibe la parte del presupuesto mensual que le toca por días; lo que no gastas pasa a la siguiente.
+ * Solo se pone en rojo si lo comprado supera lo que te corresponde hasta esa semana.
+ */
 export function ShoppingList({ category, monthly, onRegister }: { category: string; monthly: number; onRegister: (amount: number) => void }) {
-  const { user } = useApp();
-  const list = useAsync(() => api.get<{ groups: Group[] }>("/shopping", { params: { category } }).then((r) => r.data.groups), [category]);
+  const { user, month } = useApp();
+  const list = useAsync(() => api.get<{ groups: Group[] }>("/shopping", { params: { category, month } }).then((r) => r.data.groups), [category, month]);
+  const weeks = monthWeeks(month);
+  const [weekIndex, setWeekIndex] = useState(() => defaultWeekIndex(month, weeks));
   const [editing, setEditing] = useState<Group | "new" | null>(null);
   const [editingItem, setEditingItem] = useState<{ groupId: string; item: Item } | null>(null);
   const [error, setError] = useState("");
@@ -40,13 +47,16 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
   }
 
   /** Cambio inmediato en pantalla; luego se guarda. */
-  function patchItem(groupId: string, itemId: string, change: Partial<Item> | null) {
+  function updateItem(groupId: string, itemId: string, fn: (i: Item) => Item | null) {
     list.setData(
-      (groups ?? []).map((g) =>
-        g.id !== groupId ? g : { ...g, items: change ? g.items.map((i) => (i.id === itemId ? { ...i, ...change } : i)) : g.items.filter((i) => i.id !== itemId) },
-      ),
+      (groups ?? []).map((g) => (g.id !== groupId ? g : { ...g, items: g.items.flatMap((i) => (i.id !== itemId ? [i] : (fn(i) ?? []))) })),
     );
-    return run(() => (change ? api.patch(`/shopping/items/${itemId}`, change) : api.delete(`/shopping/items/${itemId}`)));
+  }
+
+  function toggle(groupId: string, item: Item, week: string) {
+    const checked = !boughtIn(item, week);
+    updateItem(groupId, item.id, (i) => ({ ...i, bought: checked ? [...i.bought, { week, price: i.price }] : i.bought.filter((b) => b.week !== week) }));
+    return run(() => api.put(`/shopping/items/${item.id}/check`, { week, checked }));
   }
 
   function applyTemplate() {
@@ -56,45 +66,85 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
     return run(() => api.post("/shopping/groups", { category, groups }));
   }
 
-  function newWeek() {
-    if (confirm("¿Empezar una semana nueva? Se desmarcan todos los productos; la lista se queda.")) run(() => api.post("/shopping/reset", { category }));
-  }
-
   if (!groups) return <p className="py-6 text-center text-sm text-zinc-500">{list.error ? errorMessage(list.error) : "Cargando…"}</p>;
 
-  const weeklyTarget = weeklyOf(monthly);
-  const groupsTotal = groups.reduce((s, g) => s + g.weekly, 0);
+  const index = Math.min(weekIndex, weeks.length - 1);
+  const week = weeks[index];
   const items = groups.flatMap((g) => g.items);
-  const done = items.filter((i) => i.checked).length;
-  /** Lo comprado (marcado) con precio. */
-  const bought = (list: Item[]) => list.filter((i) => i.checked).reduce((s, i) => s + i.price, 0);
-  const boughtTotal = bought(items);
+  const spentIn = (key: string) => items.reduce((s, i) => s + (boughtIn(i, key)?.price ?? 0), 0);
+  const weekSpent = weeks.map((w) => spentIn(w.key));
+  const accrued = accruedBudgets(monthly, weeks);
+  const monthSpent = weekSpent.reduce((s, x) => s + x, 0);
+
+  // Semana elegida: lo que le toca + lo que sobró (o faltó) de las anteriores
+  const share = accrued[index] - (index ? accrued[index - 1] : 0);
+  const carried = (index ? accrued[index - 1] : 0) - weekSpent.slice(0, index).reduce((s, x) => s + x, 0);
+  const available = share + carried;
+  const left = available - weekSpent[index];
+
+  // Mes: rojo solo si lo comprado supera lo que corresponde hasta la semana de hoy
+  const todayIndex = defaultWeekIndex(month, weeks);
+  const dueSoFar = accrued[todayIndex];
+  const daysIn = weeks.reduce((s, w) => s + w.days, 0);
+  const fullWeek = Math.round((monthly * 7) / daysIn);
+  const groupsTotal = groups.reduce((s, g) => s + g.weekly, 0);
+  const monthName = monthLabel(month).split(" ")[0];
+  const short = monthName.slice(0, 3).toLowerCase();
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">
         {monthly > 0 ? (
-          <p>
-            <Money value={monthly} /> al mes ≈ <Money value={weeklyTarget} className="font-semibold" /> a la semana
-          </p>
-        ) : (
-          <p className="text-zinc-500">Asigna un presupuesto a {category} para ver tu monto semanal.</p>
-        )}
-        {boughtTotal > 0 && (
-          <p className="mt-0.5">
-            Comprado esta semana: <Money value={boughtTotal} className="font-medium" />
-            {monthly > 0 && (
-              <span className={boughtTotal > weeklyTarget ? "text-red-600" : "text-emerald-600"}>
-                {" · "}
-                {boughtTotal > weeklyTarget ? <>te pasaste <Money value={boughtTotal - weeklyTarget} /></> : <>quedan <Money value={weeklyTarget - boughtTotal} /></>}
-              </span>
+          <>
+            <p>
+              {monthName}: <Money value={monthly} className="font-semibold" /> · comprado <Money value={monthSpent} className="font-semibold" />
+            </p>
+            <p className={`mt-0.5 text-xs ${monthSpent > dueSoFar ? "text-red-600" : "text-zinc-500"}`}>
+              Hasta esta semana te corresponden <Money value={dueSoFar} />
+              {monthSpent > dueSoFar ? <> · vas <Money value={monthSpent - dueSoFar} /> por encima</> : <> · vas bien</>}
+            </p>
+            {groupsTotal > fullWeek && (
+              <p className="mt-0.5 text-xs text-amber-600">
+                Tus grupos suman <Money value={groupsTotal} /> a la semana; una semana completa te da <Money value={fullWeek} />.
+              </p>
             )}
-          </p>
+          </>
+        ) : (
+          <p className="text-zinc-500">Asigna un presupuesto a {category} para repartirlo por semanas.</p>
         )}
-        {groupsTotal > 0 && (
-          <p className={`mt-0.5 text-xs ${monthly > 0 && groupsTotal > weeklyTarget ? "text-red-600" : "text-zinc-500"}`}>
-            Tus grupos suman <Money value={groupsTotal} /> a la semana
-            {monthly > 0 && groupsTotal > weeklyTarget && <> · <Money value={groupsTotal - weeklyTarget} /> más de lo presupuestado</>}
+      </div>
+
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Semanas del mes">
+        {weeks.map((w, i) => (
+          <button
+            key={w.key}
+            role="tab"
+            aria-selected={i === index}
+            onClick={() => setWeekIndex(i)}
+            className={`shrink-0 rounded-xl px-3 py-1.5 text-left text-xs transition ${i === index ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}
+          >
+            <span className="block font-semibold">
+              Sem {i + 1}
+              {i === todayIndex && <span className="ml-1 inline-block size-1.5 rounded-full bg-emerald-500 align-middle" />}
+            </span>
+            <span className="block opacity-75">{w.from}–{w.to} {short}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-2xl p-3 text-sm ring-1 ring-zinc-200 dark:ring-zinc-800">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="font-medium">Semana {index + 1} · {week.from}–{week.to} {short}</p>
+          <p className={`font-semibold ${left < 0 ? "text-red-600" : weekSpent[index] > 0 ? "text-emerald-600" : ""}`}>
+            {left < 0 ? <>Te pasaste <Money value={-left} /></> : <>Quedan <Money value={left} /></>}
+          </p>
+        </div>
+        {monthly > 0 && (
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Te tocan <Money value={share} /> ({week.days} {week.days === 1 ? "día" : "días"})
+            {carried > 0 && <> + <Money value={carried} /> que sobró</>}
+            {carried < 0 && <> − <Money value={-carried} /> que faltó</>}
+            {" · "}comprado <Money value={weekSpent[index]} />
           </p>
         )}
       </div>
@@ -103,56 +153,57 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
 
       {groups.length === 0 && (
         <div className="space-y-2 py-2 text-center">
-          <p className="text-sm text-zinc-500">Organiza tu compra semanal en grupos (Proteínas, Verduras…) y marca lo que ya compraste.</p>
+          <p className="text-sm text-zinc-500">Organiza tu compra en grupos (Proteínas, Verduras…) y marca lo que compras cada semana.</p>
           <button className="btn btn-primary w-full py-3" onClick={applyTemplate}>Usar plantilla de alimentación</button>
         </div>
       )}
 
       {groups.map((g) => {
-        const spent = bought(g.items);
-        const left = g.weekly - spent;
-        const planned = g.items.reduce((s, i) => s + i.price, 0);
+        // Las semanas cortas (inicio o fin de mes) reciben la parte de sus días
+        const budget = Math.round((g.weekly * week.days) / 7);
+        const spent = g.items.reduce((s, i) => s + (boughtIn(i, week.key)?.price ?? 0), 0);
+        const groupLeft = budget - spent;
         return (
-        <section key={g.id} className="rounded-2xl ring-1 ring-zinc-200 dark:ring-zinc-800">
-          <button className="flex w-full items-start justify-between gap-2 px-3.5 pt-3 pb-1.5 text-left" onClick={() => setEditing(g)}>
-            <span className="font-medium">{g.name}</span>
-            <span className="flex items-start gap-1.5 text-right">
-              <span>
-                {g.weekly > 0 ? (
-                  <>
-                    <span className={`block text-sm font-semibold ${left < 0 ? "text-red-600" : spent > 0 ? "text-emerald-600" : ""}`}>
-                      {left < 0 ? <>Te pasaste <Money value={-left} /></> : <>Quedan <Money value={left} /></>}
-                    </span>
-                    <span className="block text-xs text-zinc-500">de <Money value={g.weekly} />/sem</span>
-                  </>
-                ) : spent > 0 ? (
-                  <span className="block text-sm text-zinc-500">Gastado <Money value={spent} /></span>
-                ) : null}
-                {g.weekly > 0 && planned > g.weekly && (
-                  <span className="block text-xs text-amber-600">Tu lista suma <Money value={planned} /></span>
-                )}
+          <section key={g.id} className="rounded-2xl ring-1 ring-zinc-200 dark:ring-zinc-800">
+            <button className="flex w-full items-start justify-between gap-2 px-3.5 pt-3 pb-1.5 text-left" onClick={() => setEditing(g)}>
+              <span className="font-medium">{g.name}</span>
+              <span className="flex items-start gap-1.5 text-right">
+                <span>
+                  {g.weekly > 0 ? (
+                    <>
+                      <span className={`block text-sm font-semibold ${groupLeft < 0 ? "text-red-600" : spent > 0 ? "text-emerald-600" : ""}`}>
+                        {groupLeft < 0 ? <>Te pasaste <Money value={-groupLeft} /></> : <>Quedan <Money value={groupLeft} /></>}
+                      </span>
+                      <span className="block text-xs text-zinc-500">de <Money value={budget} /> esta semana</span>
+                    </>
+                  ) : spent > 0 ? (
+                    <span className="block text-sm text-zinc-500">Comprado <Money value={spent} /></span>
+                  ) : null}
+                </span>
+                <Icon name="pencil" className="mt-0.5 size-3.5 text-zinc-500" />
               </span>
-              <Icon name="pencil" className="mt-0.5 size-3.5 text-zinc-500" />
-            </span>
-          </button>
-          <ul>
-            {g.items.map((i) => (
-              <li key={i.id} className="flex items-center gap-1 pr-1.5 pl-3.5">
-                <button className="flex flex-1 items-center gap-3 py-2 text-left" onClick={() => patchItem(g.id, i.id, { checked: !i.checked })} role="checkbox" aria-checked={i.checked}>
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 transition ${i.checked ? "bg-emerald-500 text-white ring-emerald-500" : "ring-zinc-300 dark:ring-zinc-600"}`}>
-                    {i.checked && <Icon name="check" className="size-3.5" />}
-                  </span>
-                  <span className={`flex-1 text-sm ${i.checked ? "text-zinc-400 line-through" : ""}`}>{i.name}</span>
-                  {i.price > 0 && <Money value={i.price} className={`text-sm ${i.checked ? "text-zinc-400" : "text-zinc-500"}`} />}
-                </button>
-                <button className="rounded-full p-2 text-zinc-400" aria-label={`Editar ${i.name}`} onClick={() => setEditingItem({ groupId: g.id, item: i })}>
-                  <Icon name="pencil" className="size-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <AddItem onAdd={(name, price) => run(() => api.post(`/shopping/groups/${g.id}/items`, { name, price }))} />
-        </section>
+            </button>
+            <ul>
+              {g.items.map((i) => {
+                const b = boughtIn(i, week.key);
+                return (
+                  <li key={i.id} className="flex items-center gap-1 pr-1.5 pl-3.5">
+                    <button className="flex flex-1 items-center gap-3 py-2 text-left" onClick={() => toggle(g.id, i, week.key)} role="checkbox" aria-checked={Boolean(b)}>
+                      <span className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 transition ${b ? "bg-emerald-500 text-white ring-emerald-500" : "ring-zinc-300 dark:ring-zinc-600"}`}>
+                        {b && <Icon name="check" className="size-3.5" />}
+                      </span>
+                      <span className={`flex-1 text-sm ${b ? "text-zinc-400 line-through" : ""}`}>{i.name}</span>
+                      {(b?.price ?? i.price) > 0 && <Money value={b?.price ?? i.price} className={`text-sm ${b ? "text-zinc-400" : "text-zinc-500"}`} />}
+                    </button>
+                    <button className="rounded-full p-2 text-zinc-400" aria-label={`Editar ${i.name}`} onClick={() => setEditingItem({ groupId: g.id, item: i })}>
+                      <Icon name="pencil" className="size-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <AddItem onAdd={(name, price) => run(() => api.post(`/shopping/groups/${g.id}/items`, { name, price }))} />
+          </section>
         );
       })}
 
@@ -161,12 +212,10 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
       )}
 
       <div className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        {items.length > 0 && <p className="text-center text-xs text-zinc-500">Comprado {done} de {items.length}</p>}
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn btn-ghost py-3 text-sm" onClick={newWeek} disabled={done === 0}>Nueva semana</button>
-          <button className="btn btn-primary py-3 text-sm" onClick={() => onRegister(boughtTotal)}>Registrar compra</button>
-        </div>
-        <p className="text-center text-xs text-zinc-400">Marcar productos no crea gastos: «Registrar compra» abre un gasto con lo comprado para que lo ajustes al ticket.</p>
+        <button className="btn btn-primary w-full py-3 text-sm" onClick={() => onRegister(weekSpent[index])}>Registrar compra de la semana {index + 1}</button>
+        <p className="text-center text-xs text-zinc-400">
+          Lo que marcas se guarda en su semana: el lunes empiezas con la lista desmarcada. Marcar no crea gastos; «Registrar compra» abre un gasto con lo marcado para que lo ajustes al ticket.
+        </p>
       </div>
 
       <Sheet open={editingItem !== null} onClose={() => setEditingItem(null)} title="Editar producto">
@@ -175,12 +224,14 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
             key={editingItem.item.id}
             item={editingItem.item}
             onSave={(body) => {
-              patchItem(editingItem.groupId, editingItem.item.id, body);
+              updateItem(editingItem.groupId, editingItem.item.id, (i) => ({ ...i, ...body }));
+              run(() => api.patch(`/shopping/items/${editingItem.item.id}`, body));
               setEditingItem(null);
             }}
             onDelete={() => {
               if (!confirm(`¿Seguro que quieres eliminar «${editingItem.item.name}» de la lista?`)) return;
-              patchItem(editingItem.groupId, editingItem.item.id, null);
+              updateItem(editingItem.groupId, editingItem.item.id, () => null);
+              run(() => api.delete(`/shopping/items/${editingItem.item.id}`));
               setEditingItem(null);
             }}
           />
