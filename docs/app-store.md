@@ -9,7 +9,7 @@ En https://appstoreconnect.apple.com → **Apps** → **+** → **Nueva app**:
 | Campo | Valor |
 |---|---|
 | Plataformas | iOS |
-| Nombre | Finanzas: diezmo y gastos *(si está ocupado, prueba «Finanzas – Diezmo y Gastos» o «Mi diezmo y gastos»)* |
+| Nombre | Finanzas: Gestión y Control *(ya guardado en App Store Connect)* |
 | Idioma principal | Español (España) *(o Español (México) si prefieres)* |
 | ID de paquete (Bundle ID) | com.maugos.finanzas *(ya aparece en la lista: lo registró Xcode)* |
 | SKU | finanzas-ios-1 |
