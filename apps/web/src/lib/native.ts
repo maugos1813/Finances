@@ -7,6 +7,7 @@
  */
 import { Capacitor } from "@capacitor/core";
 import { AccessControl, BiometryType, NativeBiometric } from "@capgo/capacitor-native-biometric";
+import { Keyboard } from "@capacitor/keyboard";
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -34,7 +35,8 @@ export async function loadSession() {
 export async function saveSession(token: string | null) {
   session = token;
   if (!isNative) return;
-  if (token) await NativeBiometric.setData({ key: SESSION_KEY, value: token });
+  // Si el llavero falla, la sesión sigue activa en memoria hasta cerrar la app.
+  if (token) await NativeBiometric.setData({ key: SESSION_KEY, value: token }).catch(() => {});
   else await NativeBiometric.deleteData({ key: SESSION_KEY }).catch(() => {});
 }
 
@@ -69,4 +71,14 @@ export async function readDeviceToken() {
 export async function forgetDevice() {
   localStorage.removeItem(DEVICE_ID);
   await NativeBiometric.deleteCredentials({ server: DEVICE_SERVER }).catch(() => {});
+}
+
+// ---- Teclado ----
+// Con el teclado abierto la vista se achica (no se desplaza), así el encabezado no se mete bajo la
+// isla dinámica; la barra inferior se oculta mientras escribes.
+export function setupKeyboard() {
+  if (!isNative) return;
+  const root = document.documentElement;
+  Keyboard.addListener("keyboardWillShow", () => root.classList.add("keyboard-open"));
+  Keyboard.addListener("keyboardWillHide", () => root.classList.remove("keyboard-open"));
 }

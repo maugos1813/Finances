@@ -5,6 +5,8 @@
 }
 
 @layer base {
+  /* Sin rebote elástico: la barra inferior y el encabezado no se despegan de su lugar */
+  html, body { overscroll-behavior: none; }
   html { -webkit-tap-highlight-color: transparent; }
   body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100; }
   input, select, textarea { font-size: 16px; } /* evita el zoom automático en iPhone */

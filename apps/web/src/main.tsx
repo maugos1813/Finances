@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import "./index.css";
 import { AppProvider, useApp } from "./lib/app";
+import { setupKeyboard } from "./lib/native";
 import { Layout } from "./components/Layout";
 import { Login } from "./pages/Login";
 import { Home } from "./pages/Home";
@@ -35,6 +36,8 @@ function Router() {
     </Routes>
   );
 }
+
+setupKeyboard();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

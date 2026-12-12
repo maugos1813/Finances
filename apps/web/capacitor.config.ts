@@ -11,6 +11,8 @@ const config: CapacitorConfig = {
     scheme: "Finanzas",
   },
   plugins: {
+    // Con el teclado abierto la vista se achica en vez de desplazarse (ver setupKeyboard)
+    Keyboard: { resize: "native" },
     SplashScreen: { launchShowDuration: 600, backgroundColor: "#09090b", showSpinner: false },
   },
 };

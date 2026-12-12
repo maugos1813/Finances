@@ -40,7 +40,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-zinc-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
+      <nav className="fixed inset-x-0 bottom-0 z-40 print:hidden [.keyboard-open_&]:hidden border-t border-zinc-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {tabs.map((t) => (
             <NavLink

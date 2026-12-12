@@ -44,7 +44,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-zinc-950/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900">
+      <div className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded-full p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
@@ -94,7 +94,7 @@ export function Fab({ onClick, label }: { onClick: () => void; label: string }) 
   return (
     <button
       onClick={onClick}
-      className="btn btn-primary fixed right-5 print:hidden bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg shadow-zinc-900/20"
+      className="btn btn-primary fixed right-5 print:hidden [.keyboard-open_&]:hidden bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg shadow-zinc-900/20"
     >
       <Icon name="plus" /> {label}
     </button>
