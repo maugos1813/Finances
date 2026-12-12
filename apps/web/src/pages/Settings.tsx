@@ -5,6 +5,7 @@ import { useApp } from "../lib/app";
 import { shortDate } from "../lib/dates";
 import { biometricLabel, canUseBiometrics, registerPasskey, setPasskeyHint } from "../lib/passkeys";
 import { ErrorText, Icon, Sheet } from "../components/ui";
+import { CategoryManager } from "../components/Categories";
 import { faceIdDeviceId, faceIdEnabled, forgetDevice, isNative, saveSession } from "../lib/native";
 
 const CURRENCIES = ["CLP", "USD", "EUR", "MXN", "ARS", "COP", "PEN", "BRL"];
@@ -21,6 +22,7 @@ export function Settings() {
 
   const [faceId, setFaceId] = useState(faceIdEnabled);
   const [deleting, setDeleting] = useState(false);
+  const [managingCategories, setManagingCategories] = useState(false);
 
   const loadPasskeys = () => api.get("/passkeys").then((r) => setPasskeys(r.data.passkeys));
   useEffect(() => {
@@ -93,6 +95,14 @@ export function Settings() {
             <Icon name="right" className="size-4 text-zinc-400" />
           </Link>
         ))}
+        <button type="button" onClick={() => setManagingCategories(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+          <Icon name="grid" className="size-5 text-zinc-500" />
+          <div className="flex-1">
+            <p className="text-sm font-medium">Categorías</p>
+            <p className="text-xs text-zinc-500">Agrega, renombra o elimina categorías de gasto</p>
+          </div>
+          <Icon name="right" className="size-4 text-zinc-400" />
+        </button>
       </nav>
 
       <p className="px-1 pt-2 text-xs font-medium tracking-wide text-zinc-400 uppercase">Ajustes</p>
@@ -167,6 +177,10 @@ export function Settings() {
         <Link to="/privacidad" className="underline">Política de privacidad</Link>
         <button className="underline" onClick={() => setDeleting(true)}>Eliminar mi cuenta</button>
       </div>
+
+      <Sheet open={managingCategories} onClose={() => setManagingCategories(false)} title="Categorías">
+        <CategoryManager />
+      </Sheet>
 
       <Sheet open={deleting} onClose={() => setDeleting(false)} title="Eliminar cuenta">
         {deleting && <DeleteAccount onDone={async () => { await forgetDevice(); await saveSession(null); setUser(null); }} />}

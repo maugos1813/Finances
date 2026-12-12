@@ -3,6 +3,7 @@ import { AxiosError } from "axios";
 import { api, setUnauthorizedHandler } from "./api";
 import { isNative, loadSession, saveSession } from "./native";
 import { currentMonth } from "./dates";
+import { resetCategories } from "./categories";
 import type { User } from "./types";
 
 type AppState = {
@@ -52,6 +53,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => setUser(null));
     boot();
   }, [boot]);
+
+  // Cada usuario tiene sus propias categorías
+  useEffect(() => resetCategories(), [user?.id]);
 
   const logout = useCallback(async () => {
     await api.post("/auth/logout").catch(() => {});

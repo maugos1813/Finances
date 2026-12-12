@@ -4,15 +4,17 @@ import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
 import type { Budgets, Expense } from "../lib/types";
 import { useMonthClosed } from "../lib/useMonthClosed";
-import { AmountInput, Chips, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
+import { AmountInput, ClosedBanner, Empty, ErrorText, Fab, Icon, Money, Sheet, useAsync } from "../components/ui";
 import { PaidCheck, ReceiptButtons } from "../components/Receipt";
+import { CategoryPicker } from "../components/Categories";
+import { useCategories } from "../lib/categories";
 
 export const TITHE_CATEGORY = "Diezmo";
-export const CATEGORIES = [TITHE_CATEGORY, "Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
 
 export function Expenses() {
   const { month } = useApp();
-  const { data, error, reload } = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then((r) => r.data.expenses), [month]);
+  const { version } = useCategories();
+  const { data, error, reload } = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then((r) => r.data.expenses), [month, version]);
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
   const closed = useMonthClosed();
 
@@ -102,9 +104,10 @@ function ExpenseRow({ expense: e, locked, onEdit, onChange }: { expense: Expense
 }
 
 function ExpenseForm({ editing, defaultDate, month, onSaved }: { editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
-  const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month]);
+  const { version } = useCategories();
+  const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month, version]);
   const [amount, setAmount] = useState(editing?.amount ?? 0);
-  const [category, setCategory] = useState(editing?.category ?? "Comida");
+  const [category, setCategory] = useState(editing?.category ?? "");
   const [note, setNote] = useState(editing?.note ?? "");
   const [date, setDate] = useState(editing ? isoDay(editing.date) : defaultDate);
   const [error, setError] = useState("");
@@ -142,8 +145,7 @@ function ExpenseForm({ editing, defaultDate, month, onSaved }: { editing: Expens
     <form onSubmit={submit} className="space-y-4">
       <AmountInput value={amount} onChange={setAmount} autoFocus={!editing} />
       <div>
-        <span className="label">Categoría</span>
-        <Chips options={CATEGORIES} value={category} onChange={setCategory} />
+        <CategoryPicker value={category} onChange={setCategory} />
         <BudgetHint budgets={budgets.data} category={category} adding={amount - (editing?.category === category ? editing.amount : 0)} />
       </div>
       <input className="field" placeholder="Nota (opcional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />

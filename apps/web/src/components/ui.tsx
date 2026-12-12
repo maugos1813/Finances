@@ -1,4 +1,5 @@
 import { useEffect, useState, type FocusEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "../lib/app";
 import { formatMoney, fractionDigits } from "../lib/money";
 
@@ -36,21 +37,26 @@ function keepFieldVisible(e: FocusEvent<HTMLElement>) {
   setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
 }
 
+let openSheets = 0;
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
+    // Puede haber un panel encima de otro: solo se libera el scroll al cerrar el último.
+    openSheets++;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      if (--openSheets === 0) document.body.style.overflow = "";
     };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // En un portal: un panel abierto desde un formulario (p. ej. "Editar categorías") no queda dentro de ese formulario.
+  return createPortal(
     // El borde inferior sigue al teclado (--kb, ver setupKeyboard): el panel nunca queda tapado.
-    <div className="fixed inset-x-0 top-0 bottom-[var(--kb,0px)] z-50 flex items-end justify-center transition-[bottom] duration-200 ease-out sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-x-0 top-0 bottom-[var(--kb,0px)] z-50 flex items-end justify-center transition-[bottom] duration-200 ease-out sm:items-center" role="dialog" aria-modal="true" aria-label={title} onSubmit={(e) => e.stopPropagation()}>
       <div className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         onFocus={keepFieldVisible}
@@ -64,7 +70,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -142,6 +149,7 @@ const paths: Record<string, string> = {
   file: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5",
   check: "m5 12 5 5 9-10",
   face: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1M15 9v1M12 9v4h-1M9 16c1.8 1.3 4.2 1.3 6 0",
+  pencil: "M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   pie: "M12 3v9h9M12 3a9 9 0 1 0 9 9",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",

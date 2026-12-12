@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
-import { capitalize, ensureRecurring, isClosed, monthDate, monthName, monthTotals, parseMonth, shiftMonth, today } from "../lib/months.js";
+import { capitalize, ensureRecurring, isClosed, monthDate, monthName, monthTotals, parseMonth, shiftMonth, today, DEFICIT_CATEGORY } from "../lib/months.js";
 
 export const monthsRouter = Router();
 
@@ -36,7 +36,7 @@ monthsRouter.post("/:month/close", async (req, res) => {
     }
     if (action === "CARRY" && available < 0) {
       await tx.expense.create({
-        data: { userId: req.userId, amount: -available, category: "Déficit", date: monthDate(next), closeId: c.id, note: `Déficit de ${label}` },
+        data: { userId: req.userId, amount: -available, category: DEFICIT_CATEGORY, date: monthDate(next), closeId: c.id, note: `Déficit de ${label}` },
       });
     }
     if (action === "SAVE") {

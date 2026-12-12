@@ -29,10 +29,25 @@ model User {
   savings      SavingsEntry[]
   goals        SavingsGoal[]
   devices      Device[]
+  categories   Category[]
 }
 
 /// Un iPhone con Face ID activado: guarda (cifrado por Face ID) un token largo
 /// que sirve para pedir sesiones nuevas. Solo guardamos su hash.
+/// Categorías de gasto del usuario (se crean las predeterminadas la primera vez).
+/// Los gastos guardan el nombre como texto: renombrar o borrar actualiza esos registros.
+model Category {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name])
+  @@index([userId, position])
+}
+
 model Device {
   id         String   @id @default(cuid())
   userId     String

@@ -2,13 +2,16 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import type { BudgetItem, Budgets, Recurring } from "../lib/types";
-import { AmountInput, Chips, ErrorText, Icon, Money, Progress, Sheet, Toggle, useAsync } from "../components/ui";
-import { CATEGORIES, TITHE_CATEGORY } from "./Expenses";
+import { AmountInput, ErrorText, Icon, Money, Progress, Sheet, Toggle, useAsync } from "../components/ui";
+import { TITHE_CATEGORY } from "./Expenses";
+import { CategoryPicker } from "../components/Categories";
+import { useCategories } from "../lib/categories";
 
 export function Budget() {
   const { month } = useApp();
-  const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month]);
-  const recurring = useAsync(() => api.get<{ items: Recurring[] }>("/recurring").then((r) => r.data.items), []);
+  const { version } = useCategories();
+  const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month, version]);
+  const recurring = useAsync(() => api.get<{ items: Recurring[] }>("/recurring").then((r) => r.data.items), [version]);
   const [editing, setEditing] = useState<BudgetItem | null>(null);
   const [editingRec, setEditingRec] = useState<Recurring | "new" | "tithe" | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -202,7 +205,7 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
 function RecurringForm({ item, preset, onSaved }: { item: Recurring | null; preset?: { note: string; category: string }; onSaved: () => void }) {
   const [note, setNote] = useState(item?.note ?? preset?.note ?? "");
   const [amount, setAmount] = useState(item?.amount ?? 0);
-  const [category, setCategory] = useState(item?.category ?? preset?.category ?? "Hogar");
+  const [category, setCategory] = useState(item?.category ?? preset?.category ?? "");
   const [day, setDay] = useState(String(item?.dayOfMonth ?? 1));
   const [active, setActive] = useState(item?.active ?? true);
   // Por defecto: si el día aún no llega este mes, se registra este mes; si ya pasó, desde el próximo
@@ -239,10 +242,7 @@ function RecurringForm({ item, preset, onSaved }: { item: Recurring | null; pres
     <form onSubmit={submit} className="space-y-4">
       <AmountInput value={amount} onChange={setAmount} autoFocus={!item} />
       <input className="field" placeholder="Nombre (p. ej. Arriendo, Netflix)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} required />
-      <div>
-        <span className="label">Categoría</span>
-        <Chips options={CATEGORIES} value={category} onChange={setCategory} />
-      </div>
+      <CategoryPicker value={category} onChange={setCategory} />
       <label className="block">
         <span className="label">Día del mes en que se registra</span>
         <select className="field" value={day} onChange={(e) => setDay(e.target.value)}>

@@ -4,6 +4,9 @@ import { HttpError } from "./http.js";
 
 /** Categoría de gasto con la que se registra el diezmo. */
 export const TITHE_CATEGORY = "Diezmo";
+/** Categoría que crea el cierre de mes cuando el saldo queda negativo. */
+export const DEFICIT_CATEGORY = "Déficit";
+/** Categorías predeterminadas de un usuario nuevo (luego las administra él). */
 export const CATEGORIES = [TITHE_CATEGORY, "Comida", "Transporte", "Hogar", "Servicios", "Salud", "Educación", "Ocio", "Compras", "Ofrendas", "Otros"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
