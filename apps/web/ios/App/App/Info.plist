@@ -28,17 +28,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Para fotografiar el comprobante de pago de tu diezmo.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Usamos Face ID para que entres a tus finanzas sin escribir tu contraseña.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Solo para conectarse al servidor de pruebas en tu red.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Para elegir de tus fotos el comprobante de pago de tu diezmo.</string>
 	<key>UIApplicationSceneManifest</key>

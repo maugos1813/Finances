@@ -134,6 +134,11 @@ pnpm ios                        # abre Xcode
 
 Para probar contra la API local desde un iPhone en la misma Wi-Fi:
 `VITE_API_URL=http://<nombre-de-tu-mac>.local:3000 pnpm exec vite build --mode ios && pnpm exec cap sync ios`.
+La versión publicada no permite red local: para esa prueba agrega temporalmente en
+`ios/App/App/Info.plist` `NSAppTransportSecurity > NSAllowsLocalNetworking = YES` y
+`NSLocalNetworkUsageDescription`, y no los subas.
+
+Ficha de la App Store, privacidad y pasos de envío: [docs/app-store.md](docs/app-store.md).
 
 ## Diezmo como gasto fijo
 
