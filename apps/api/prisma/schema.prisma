@@ -91,6 +91,9 @@ model ShoppingCheck {
   week      String
   /// Precio al marcarlo
   price     Int
+  /// Gasto registrado al marcarlo; si borras el gasto, el producto se desmarca
+  expenseId String?      @unique
+  expense   Expense?     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   createdAt DateTime     @default(now())
 
   @@unique([itemId, week])
@@ -187,6 +190,8 @@ model Expense {
   paidAt      DateTime?
   /// Foto o PDF del comprobante (p. ej. el del diezmo)
   receiptKey  String?
+  /// Gasto creado al marcar un producto de la lista de compras
+  shopping    ShoppingCheck?
 
   @@index([userId, date])
 }

@@ -168,15 +168,11 @@ function DeleteRow({ category, others, busy, onDelete, onCancel }: { category: C
 
 /**
  * Selector de categoría para los formularios, con acceso directo a "Editar categorías".
- * Si llega vacío, elige una predeterminada en cuanto carga la lista.
+ * Si llega vacío no elige ninguna: la categoría siempre la eliges tú.
  */
 export function CategoryPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { names } = useCategories();
   const [managing, setManaging] = useState(false);
-
-  useEffect(() => {
-    if (!value && names.length) onChange(names.includes("Comida") ? "Comida" : (names.find((n) => n !== "Diezmo") ?? names[0]));
-  }, [value, names, onChange]);
 
   // Un gasto antiguo puede tener una categoría que ya no está en la lista: la mostramos igual.
   const options = value && names.length && !names.includes(value) ? [...names, value] : names;

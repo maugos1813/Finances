@@ -25,8 +25,9 @@ const boughtIn = (item: Item, week: string) => item.bought.find((b) => b.week ==
  * Lista de compras de una categoría, ordenada por las semanas del mes.
  * Cada semana recibe la parte del presupuesto mensual que le toca por días; lo que no gastas pasa a la siguiente.
  * Solo se pone en rojo si lo comprado supera lo que te corresponde hasta esa semana.
+ * Marcar un producto registra su gasto en la categoría; desmarcarlo lo borra.
  */
-export function ShoppingList({ category, monthly, onRegister }: { category: string; monthly: number; onRegister: (amount: number) => void }) {
+export function ShoppingList({ category, monthly, onChange }: { category: string; monthly: number; onChange?: () => void }) {
   const { user, month } = useApp();
   const list = useAsync(() => api.get<{ groups: Group[] }>("/shopping", { params: { category, month } }).then((r) => r.data.groups), [category, month]);
   const weeks = monthWeeks(month);
@@ -56,7 +57,7 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
   function toggle(groupId: string, item: Item, week: string) {
     const checked = !boughtIn(item, week);
     updateItem(groupId, item.id, (i) => ({ ...i, bought: checked ? [...i.bought, { week, price: i.price }] : i.bought.filter((b) => b.week !== week) }));
-    return run(() => api.put(`/shopping/items/${item.id}/check`, { week, checked }));
+    return run(() => api.put(`/shopping/items/${item.id}/check`, { week, checked })).then(() => onChange?.());
   }
 
   function applyTemplate() {
@@ -212,9 +213,9 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
       )}
 
       <div className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        <button className="btn btn-primary w-full py-3 text-sm" onClick={() => onRegister(weekSpent[index])}>Registrar compra de la semana {index + 1}</button>
         <p className="text-center text-xs text-zinc-400">
-          Lo que marcas se guarda en su semana: el lunes empiezas con la lista desmarcada. Marcar no crea gastos; «Registrar compra» abre un gasto con lo marcado para que lo ajustes al ticket.
+          Al marcar un producto se registra el gasto en {category} con su precio; al desmarcarlo, se borra. Si el ticket fue distinto, corrige el precio con el lápiz.
+          Lo que marcas se guarda en su semana: el lunes empiezas con la lista desmarcada.
         </p>
       </div>
 
@@ -320,7 +321,7 @@ function ItemForm({ item, onSave, onDelete }: { item: Item; onSave: (body: { nam
         <span className="label">Precio (opcional)</span>
         <AmountInput value={price} onChange={setPrice} />
       </div>
-      <p className="text-xs text-zinc-500">Al marcarlo como comprado, su precio se descuenta de lo que queda en el grupo.</p>
+      <p className="text-xs text-zinc-500">Al marcarlo como comprado se registra un gasto con este precio. Cambiarlo aquí también corrige lo ya marcado este mes.</p>
       <button className="btn btn-primary w-full py-3.5">Guardar</button>
       <button type="button" className="btn w-full text-red-600" onClick={onDelete}>
         <Icon name="trash" className="size-4" /> Borrar producto

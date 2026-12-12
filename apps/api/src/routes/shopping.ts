@@ -3,11 +3,11 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
 import { userCategories } from "./categories.js";
-import { parseMonth, today } from "../lib/months.js";
+import { assertOpen, isClosed, monthDate, parseMonth, today } from "../lib/months.js";
 
 /**
  * Lista de compras por categoría (p. ej. Comida): grupos con monto semanal y productos con casilla.
- * Marcar un producto no crea gastos; el ticket se registra aparte como gasto de la categoría.
+ * Marcar un producto como comprado registra el gasto en la categoría (con su precio); desmarcarlo lo borra.
  */
 export const shoppingRouter = Router();
 
@@ -42,12 +42,12 @@ shoppingRouter.get("/", async (req, res) => {
   const groups = await prisma.shoppingGroup.findMany({
     where: { userId: req.userId, categoryId: cat.id },
     orderBy: order,
-    include: { items: { orderBy: order, include: { checks: { where: { week: { startsWith: `${month}-` } } } } } },
+    include: { items: { orderBy: order, include: { checks: { where: { week: { startsWith: `${month}-` } }, include: { expense: { select: { amount: true } } } } } } },
   });
   res.json({
     groups: groups.map((g) => ({
       id: g.id, name: g.name, weekly: g.weekly,
-      items: g.items.map((i) => ({ id: i.id, name: i.name, price: i.price, bought: i.checks.map((c) => ({ week: c.week, price: c.price })) })),
+      items: g.items.map((i) => ({ id: i.id, name: i.name, price: i.price, bought: i.checks.map((c) => ({ week: c.week, price: c.expense?.amount ?? c.price })) })),
     })),
   });
 });
@@ -91,9 +91,15 @@ shoppingRouter.patch("/items/:id", async (req, res) => {
   const data = parse(z.object({ name: nameField.optional(), price: weeklyField.optional() }), req.body);
   const item = await ownItem(req.userId, String(req.params.id));
   const updated = await prisma.shoppingItem.update({ where: { id: item.id }, data });
-  // Corregir el precio también corrige lo ya marcado este mes
-  if (data.price !== undefined)
-    await prisma.shoppingCheck.updateMany({ where: { itemId: item.id, week: { startsWith: `${today().month}-` } }, data: { price: data.price } });
+  // Corregir el precio o el nombre también corrige lo ya marcado este mes (y su gasto, si el mes está abierto)
+  const month = today().month;
+  if ((data.price || data.name) && !(await isClosed(req.userId, month))) {
+    const checks = await prisma.shoppingCheck.findMany({ where: { itemId: item.id, week: { startsWith: `${month}-` } } });
+    for (const c of checks) {
+      if (data.price) await prisma.shoppingCheck.update({ where: { id: c.id }, data: { price: data.price } });
+      if (c.expenseId) await prisma.expense.update({ where: { id: c.expenseId }, data: { ...(data.price ? { amount: data.price } : {}), ...(data.name ? { note: data.name } : {}) } });
+    }
+  }
   res.json({ item: updated });
 });
 
@@ -103,16 +109,48 @@ shoppingRouter.delete("/items/:id", async (req, res) => {
   res.status(204).end();
 });
 
-/** Marcar / desmarcar un producto como comprado en una semana (week = YYYY-MM-DD, inicio de la semana en el mes). */
+/** Último día de la semana que empieza en `week`: el domingo siguiente o el fin de mes. */
+function weekEnd(week: string) {
+  const d = new Date(`${week}T00:00:00.000Z`);
+  const month = d.getUTCMonth();
+  while (d.getUTCDay() !== 0) {
+    const next = new Date(d.getTime() + 86_400_000);
+    if (next.getUTCMonth() !== month) break;
+    d.setTime(next.getTime());
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Marcar / desmarcar un producto como comprado en una semana (week = YYYY-MM-DD, inicio de la semana en el mes).
+ * Marcar registra el gasto en la categoría (hoy, o el último día de esa semana si ya pasó); desmarcar lo borra.
+ */
 shoppingRouter.put("/items/:id/check", async (req, res) => {
   const { week, checked } = parse(z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Semana no válida"), checked: z.boolean() }), req.body);
-  const item = await ownItem(req.userId, String(req.params.id));
-  if (checked)
-    await prisma.shoppingCheck.upsert({
-      where: { itemId_week: { itemId: item.id, week } },
-      create: { itemId: item.id, week, price: item.price },
-      update: { price: item.price },
-    });
-  else await prisma.shoppingCheck.deleteMany({ where: { itemId: item.id, week } });
+  const userId = req.userId;
+  const item = await prisma.shoppingItem.findFirst({ where: { id: String(req.params.id), group: { userId } }, include: { group: { include: { category: true } } } });
+  if (!item) throw new HttpError(404, "Producto no encontrado");
+  const existing = await prisma.shoppingCheck.findUnique({ where: { itemId_week: { itemId: item.id, week } }, include: { expense: true } });
+
+  if (!checked) {
+    if (!existing) return void res.json({ ok: true });
+    if (existing.expense) {
+      await assertOpen(userId, existing.expense.date);
+      await prisma.expense.delete({ where: { id: existing.expense.id } }); // borra también la marca
+    } else await prisma.shoppingCheck.delete({ where: { id: existing.id } });
+    return void res.json({ ok: true });
+  }
+
+  if (existing) return void res.json({ ok: true });
+  if (item.price <= 0) throw new HttpError(400, `Ponle un precio a «${item.name}» (lápiz) para marcarlo: así se registra el gasto.`);
+  const now = today().iso;
+  if (now < week) throw new HttpError(400, "Esa semana aún no llega");
+  const end = weekEnd(week);
+  const date = monthDate(week.slice(0, 7), Number((now <= end ? now : end).slice(8, 10)));
+  await assertOpen(userId, date);
+  await prisma.$transaction(async (tx) => {
+    const expense = await tx.expense.create({ data: { userId, amount: item.price, category: item.group.category.name, note: item.name, date } });
+    await tx.shoppingCheck.create({ data: { itemId: item.id, week, price: item.price, expenseId: expense.id } });
+  });
   res.json({ ok: true });
 });

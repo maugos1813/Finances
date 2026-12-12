@@ -132,6 +132,7 @@ function ExpenseForm({ preset, presetAmount = 0, editing, defaultDate, month, on
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!amount) return setError("Ingresa un monto");
+    if (!category) return setError("Elige una categoría");
     setBusy(true);
     setError("");
     try {

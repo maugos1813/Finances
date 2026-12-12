@@ -10,7 +10,6 @@ import { TITHE_CATEGORY } from "./Expenses";
 import { CategoryPicker } from "../components/Categories";
 import { useCategories } from "../lib/categories";
 import { ShoppingList } from "../components/ShoppingList";
-import { useNavigate } from "react-router";
 
 export function Budget() {
   const { month } = useApp();
@@ -21,7 +20,6 @@ export function Budget() {
   const [editingRec, setEditingRec] = useState<Recurring | "new" | "tithe" | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
   const [tab, setTab] = useState<"budget" | "list">(() => (localStorage.getItem("finanzas.categoryTab") === "list" ? "list" : "budget"));
-  const navigate = useNavigate();
   const chooseTab = (t: "budget" | "list") => {
     setTab(t);
     localStorage.setItem("finanzas.categoryTab", t);
@@ -157,7 +155,7 @@ export function Budget() {
           <ShoppingList
             category={editing.category}
             monthly={editing.budget}
-            onRegister={(amount) => navigate("/gastos", { state: { widgetCategory: editing.category, widgetAmount: amount } })}
+            onChange={() => budgets.reload()}
           />
         )}
         {editing && tab === "budget" && (
@@ -271,6 +269,7 @@ function RecurringForm({ item, preset, onSaved }: { item: Recurring | null; pres
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!amount) return setError("Ingresa un monto");
+    if (!category) return setError("Elige una categoría");
     setBusy(true);
     setError("");
     try {
