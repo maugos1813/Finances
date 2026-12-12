@@ -51,17 +51,18 @@ function CloseBody({ month, onDone }: { month: string; onDone: () => void }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div><p className="text-xs text-zinc-500">Ingresos</p><Money value={data.income} className="font-medium" /></div>
-        <div><p className="text-xs text-zinc-500">Diezmo separado</p><Money value={data.tithe.total} className="font-medium" /></div>
-        <div><p className="text-xs text-zinc-500">Gastos</p><Money value={data.spent} className="font-medium" /></div>
+        <div><p className="text-xs text-zinc-500">Diezmo</p><Money value={data.diezmo.total} className="font-medium" /></div>
+        {/* spent ya incluye los gastos "Diezmo"; aquí se muestran aparte */}
+        <div><p className="text-xs text-zinc-500">Otros gastos</p><Money value={data.spent - (data.diezmo.total - data.tithe.total)} className="font-medium" /></div>
         {data.saved !== 0 && <div><p className="text-xs text-zinc-500">Ahorrado en el mes</p><Money value={data.saved} className="font-medium" /></div>}
         <div>
           <p className="text-xs text-zinc-500">{left >= 0 ? "Sobró" : "Faltó"}</p>
           <Money value={Math.abs(left)} className={`font-semibold ${left < 0 ? "text-red-600" : "text-emerald-600"}`} />
         </div>
       </div>
-      {data.tithe.pending > 0 && (
+      {data.diezmo.pending > 0 && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-          Tienes <Money value={data.tithe.pending} /> de diezmo sin marcar como pagado. Puedes marcarlo igual después de cerrar.
+          Tienes <Money value={data.diezmo.pending} /> de diezmo sin marcar como pagado. Puedes marcarlo igual después de cerrar.
         </p>
       )}
       <div className="space-y-2">

@@ -1,6 +1,10 @@
+import { useEffect } from "react";
+import { App } from "@capacitor/app";
+import { currentMonth } from "./lib/dates";
+import { isNative } from "./lib/native";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import "./index.css";
 import { AppProvider, useApp } from "./lib/app";
 import { setupKeyboard } from "./lib/native";
@@ -16,8 +20,33 @@ import { Savings } from "./pages/Savings";
 import { History } from "./pages/History";
 import { Privacy } from "./pages/Privacy";
 
+let launchHandled = false;
+
 function Router() {
   const { user, loading, bootError, retry } = useApp();
+  const navigate = useNavigate();
+  const { setMonth } = useApp();
+  useEffect(() => {
+    if (!isNative || !user) return;
+    let active = true;
+    function open(raw: string) {
+      if (!active) return;
+      const url = new URL(raw);
+      if (url.protocol !== "finanzaswidget:") return;
+      setMonth(currentMonth());
+      const category = url.searchParams.get("categoria");
+      if (url.host === "gasto" && category) navigate("/gastos", { state: { widgetCategory: category } });
+      else if (url.host === "presupuestos") navigate("/presupuesto");
+    }
+    const listener = App.addListener("appUrlOpen", event => open(event.url));
+    if (!launchHandled) void App.getLaunchUrl().then(result => {
+      if (active && !launchHandled) {
+        launchHandled = true;
+        if (result) open(result.url);
+      }
+    });
+    return () => { active = false; void listener.then(l => l.remove()); };
+  }, [user?.id, setMonth, navigate]);
   const { pathname } = useLocation();
   if (pathname === "/privacidad") return <Privacy />;
   if (loading || bootError) return <Splash error={bootError && !loading} onRetry={retry} />;

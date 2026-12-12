@@ -119,7 +119,7 @@ export function Settings() {
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
-        <p className="text-xs text-zinc-500">Cambia la moneda antes de registrar montos. El diezmo se registra como gasto fijo con la categoría Diezmo.</p>
+        <p className="text-xs text-zinc-500">Cambia la moneda antes de registrar montos.</p>
         <ErrorText>{error}</ErrorText>
         <button className="btn btn-primary w-full" onClick={save}>{saved ? <><Icon name="check" /> Guardado</> : "Guardar cambios"}</button>
       </section>

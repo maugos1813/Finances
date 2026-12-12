@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
@@ -17,6 +18,16 @@ export function Expenses() {
   const { data, error, reload } = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then((r) => r.data.expenses), [month, version]);
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
   const closed = useMonthClosed();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [preset, setPreset] = useState("");
+  useEffect(() => {
+    const category = location.state?.widgetCategory;
+    if (typeof category !== "string") return;
+    setPreset(category);
+    setEditing("new");
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
 
   const groups = new Map<string, Expense[]>();
   data?.forEach((e) => groups.set(isoDay(e.date), [...(groups.get(isoDay(e.date)) ?? []), e]));
@@ -43,11 +54,12 @@ export function Expenses() {
         </section>
       ))}
 
-      {!closed && <Fab label="Gasto" onClick={() => setEditing("new")} />}
-      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
+      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setEditing("new"); }} />}
+      <Sheet open={!closed && editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
         {editing !== null && (
           <ExpenseForm
-            key={editing === "new" ? "new" : editing.id}
+            key={editing === "new" ? preset : editing.id}
+            preset={preset}
             editing={editing === "new" ? null : editing}
             defaultDate={defaultDateFor(month)}
             month={month}
@@ -103,11 +115,11 @@ function ExpenseRow({ expense: e, locked, onEdit, onChange }: { expense: Expense
   );
 }
 
-function ExpenseForm({ editing, defaultDate, month, onSaved }: { editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
+function ExpenseForm({ preset, editing, defaultDate, month, onSaved }: { preset: string; editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
   const { version } = useCategories();
   const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month, version]);
   const [amount, setAmount] = useState(editing?.amount ?? 0);
-  const [category, setCategory] = useState(editing?.category ?? "");
+  const [category, setCategory] = useState(editing?.category ?? preset);
   const [note, setNote] = useState(editing?.note ?? "");
   const [date, setDate] = useState(editing ? isoDay(editing.date) : defaultDate);
   const [error, setError] = useState("");

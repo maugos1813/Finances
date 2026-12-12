@@ -121,28 +121,6 @@ export function Home() {
         <Money value={data?.savingsTotal ?? 0} className="font-semibold text-emerald-600" />
       </Link>
 
-      {data && data.byCategory.length > 0 && (
-        <section className="card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-medium">Gastos por categoría</p>
-            <Link to="/presupuesto" className="text-xs text-zinc-500">Ver presupuesto →</Link>
-          </div>
-          <ul className="space-y-3">
-            {data.byCategory.map((c) => (
-              <li key={c.category}>
-                <div className="flex justify-between text-sm">
-                  <span>{c.category}</span>
-                  <Money value={c.amount} className="text-zinc-600 dark:text-zinc-300" />
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                  <div className="h-full rounded-full bg-zinc-800 dark:bg-zinc-300" style={{ width: `${(c.amount / data.spent) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {!data?.closed && data && (data.incomeCount > 0 || data.expenseCount > 0) && (
         <button className="w-full py-2 text-center text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white" onClick={() => setClosing(month)}>
           Cerrar {monthLabel(month).toLowerCase()}…

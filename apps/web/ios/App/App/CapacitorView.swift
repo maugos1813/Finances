@@ -15,9 +15,34 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class FinanzasBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(BudgetWidgetPlugin())
         guard let scrollView = webView?.scrollView else { return }
         scrollView.bounces = false
         scrollView.alwaysBounceVertical = false
         scrollView.alwaysBounceHorizontal = false
+    }
+}
+
+import WidgetKit
+
+@objc(BudgetWidgetPlugin)
+final class BudgetWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "BudgetWidgetPlugin"
+    let jsName = "BudgetWidget"
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "store", returnType: CAPPluginReturnPromise)]
+
+    @objc func store(_ call: CAPPluginCall) {
+        guard let defaults = UserDefaults(suiteName: "group.com.maugos.finanzas"),
+              let owner = call.getString("owner") else { call.reject("Widget no disponible"); return }
+        let changedOwner = defaults.string(forKey: "owner") != owner
+        if changedOwner {
+            defaults.removeObject(forKey: "snapshot")
+            defaults.set(owner, forKey: "owner")
+        }
+        let json = call.getString("snapshot")
+        let updated = json != nil && json != defaults.string(forKey: "snapshot")
+        if updated { defaults.set(json, forKey: "snapshot") }
+        if changedOwner || updated { WidgetCenter.shared.reloadTimelines(ofKind: "DailyBudget") }
+        call.resolve()
     }
 }

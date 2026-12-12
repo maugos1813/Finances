@@ -1,3 +1,4 @@
+import { useBudgetWidget } from "./widget";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { AxiosError } from "axios";
 import { api, setUnauthorizedHandler } from "./api";
@@ -30,6 +31,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hidden, setHidden] = useState(() => localStorage.getItem("finanzas.hidden") === "1");
 
   const [bootError, setBootError] = useState(false);
+
+  useBudgetWidget(user, loading || bootError, hidden);
 
   const boot = useCallback(async () => {
     setLoading(true);

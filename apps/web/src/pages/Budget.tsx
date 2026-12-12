@@ -1,3 +1,6 @@
+import { dailyBudget, remainingDays } from "../lib/dailyBudget";
+import { todayISO } from "../lib/dates";
+import type { Expense } from "../lib/types";
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -36,7 +39,7 @@ export function Budget() {
             {data.afterTithe === 0
               ? "Registra tus ingresos para empezar a repartir."
               : data.toAssign > 0
-                ? "Reparte este dinero en tus categorías: cada peso con un destino."
+                ? "Reparte este dinero en tus categorías para que todo tenga un destino."
                 : data.toAssign === 0
                   ? "¡Todo tu dinero tiene un destino!"
                   : "Presupuestaste más de lo que tienes. Ajusta alguna categoría."}
@@ -163,6 +166,12 @@ export function Budget() {
 
 function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; month: string; toAssign: number; onSaved: () => void }) {
   const [amount, setAmount] = useState(item.budget);
+  const day = todayISO();
+  const expenses = useAsync(() => api.get<{ expenses: Expense[] }>("/expenses", { params: { month } }).then(r => r.data.expenses), [month]);
+  const categoryExpenses = expenses.data?.filter(e => e.category === item.category) ?? [];
+  const sum = (rows: Expense[]) => rows.reduce((total, e) => total + e.amount, 0);
+  const days = remainingDays(month, day.startsWith(month) ? Number(day.slice(-2)) : 1);
+  const preview = dailyBudget(amount, sum(categoryExpenses), sum(categoryExpenses.filter(e => e.date.startsWith(day))), days);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const save = async (value: number) => {
@@ -179,6 +188,7 @@ function BudgetForm({ item, month, toAssign, onSaved }: { item: BudgetItem; mont
   return (
     <form onSubmit={(e: FormEvent) => (e.preventDefault(), save(amount))} className="space-y-4">
       <AmountInput value={amount} onChange={setAmount} autoFocus />
+      {day.startsWith(month) && expenses.data && <p className="text-sm text-zinc-500">Disponible hoy: <Money value={preview.today} /> · {days} {days === 1 ? "día restante" : "días restantes"} contando hoy.</p>}
       <p className="text-center text-sm text-zinc-500">
         Gastado este mes: <Money value={item.spent} className="text-zinc-900 dark:text-white" />
         {available > 0 && (

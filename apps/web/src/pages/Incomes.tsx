@@ -21,7 +21,7 @@ export function Incomes() {
       <h1 className="px-1 pt-2 text-2xl font-semibold tracking-tight">Ingresos</h1>
       {closed && <ClosedBanner />}
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
-      {data?.length === 0 && <Empty title="Aún no registras ingresos este mes" text="Agrega tu estipendio. El diezmo lo registras como gasto fijo (categoría Diezmo)." />}
+      {data?.length === 0 && <Empty title="Aún no registras ingresos este mes" text="Agrega tu estipendio del mes con el botón +." />}
       {data?.map((income) => (
         <IncomeCard key={income.id} income={income} onEdit={closed || income.closeId ? undefined : () => setEditing(income)} onChange={reload} />
       ))}
