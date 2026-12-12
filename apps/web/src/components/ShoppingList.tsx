@@ -179,6 +179,7 @@ export function ShoppingList({ category, monthly, onRegister }: { category: stri
               setEditingItem(null);
             }}
             onDelete={() => {
+              if (!confirm(`¿Seguro que quieres eliminar «${editingItem.item.name}» de la lista?`)) return;
               patchItem(editingItem.groupId, editingItem.item.id, null);
               setEditingItem(null);
             }}
