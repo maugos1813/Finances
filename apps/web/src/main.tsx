@@ -5,6 +5,7 @@ import "./index.css";
 import { AppProvider, useApp } from "./lib/app";
 import { setupKeyboard } from "./lib/native";
 import { Layout } from "./components/Layout";
+import { Splash } from "./components/Splash";
 import { Login } from "./pages/Login";
 import { Home } from "./pages/Home";
 import { Incomes } from "./pages/Incomes";
@@ -16,10 +17,10 @@ import { History } from "./pages/History";
 import { Privacy } from "./pages/Privacy";
 
 function Router() {
-  const { user, loading } = useApp();
+  const { user, loading, bootError, retry } = useApp();
   const { pathname } = useLocation();
   if (pathname === "/privacidad") return <Privacy />;
-  if (loading) return <div className="min-h-dvh" />;
+  if (loading || bootError) return <Splash error={bootError && !loading} onRetry={retry} />;
   if (!user) return <Login />;
   return (
     <Routes>

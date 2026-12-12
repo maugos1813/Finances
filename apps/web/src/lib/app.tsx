@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { AxiosError } from "axios";
 import { api, setUnauthorizedHandler } from "./api";
 import { isNative, loadSession, saveSession } from "./native";
 import { currentMonth } from "./dates";
@@ -7,6 +8,9 @@ import type { User } from "./types";
 type AppState = {
   user: User | null;
   loading: boolean;
+  /** No hubo respuesta del servidor al comprobar la sesión (sin red o tiempo agotado). */
+  bootError: boolean;
+  retry: () => void;
   setUser: (u: User | null) => void;
   logout: () => Promise<void>;
   month: string;
@@ -24,17 +28,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(currentMonth);
   const [hidden, setHidden] = useState(() => localStorage.getItem("finanzas.hidden") === "1");
 
-  useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
-    (async () => {
+  const [bootError, setBootError] = useState(false);
+
+  const boot = useCallback(async () => {
+    setLoading(true);
+    setBootError(false);
+    try {
       // En la app sin sesión guardada no hay nada que consultar: directo a la pantalla de entrada.
       if (isNative && !(await loadSession())) return setUser(null);
-      const r = await api.get("/auth/me");
+      // Margen amplio: el servidor puede estar despertando.
+      const r = await api.get("/auth/me", { timeout: 90_000 });
       setUser(r.data.user);
-    })()
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+    } catch (e) {
+      // Sin respuesta no sabemos si la sesión sigue viva: ofrecemos reintentar en vez de pedir la contraseña.
+      if (e instanceof AxiosError && !e.response) setBootError(true);
+      else setUser(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    boot();
+  }, [boot]);
 
   const logout = useCallback(async () => {
     await api.post("/auth/logout").catch(() => {});
@@ -49,6 +66,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
   return (
-    <Ctx.Provider value={{ user, loading, setUser, logout, month, setMonth, hidden, toggleHidden }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ user, loading, bootError, retry: boot, setUser, logout, month, setMonth, hidden, toggleHidden }}>{children}</Ctx.Provider>
   );
 }
