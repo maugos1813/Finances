@@ -54,7 +54,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       <div className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         onFocus={keepFieldVisible}
-        className="relative max-h-[calc(100%-env(safe-area-inset-top)-0.5rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900 [.keyboard-open_&]:pb-5"
+        className="relative max-h-[calc(100%-env(safe-area-inset-top)-0.5rem)] w-full max-w-md touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900 [.keyboard-open_&]:pb-5"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>

@@ -10,6 +10,11 @@
   html { -webkit-tap-highlight-color: transparent; }
   body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100; }
   input, select, textarea { font-size: 16px; } /* evita el zoom automático en iPhone */
+  /* Nada se desplaza de lado: la app siempre ocupa justo el ancho de la pantalla */
+  html, body { overflow-x: clip; }
+  /* En iPhone el selector de fecha tiene un ancho mínimo propio y se sale del panel: lo ajustamos al contenedor */
+  input[type="date"] { display: block; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
 }
 
 @utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
