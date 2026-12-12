@@ -159,7 +159,7 @@ export function Budget() {
           <ShoppingList
             category={editing.category}
             monthly={editing.budget}
-            onRegister={() => navigate("/gastos", { state: { widgetCategory: editing.category } })}
+            onRegister={(amount) => navigate("/gastos", { state: { widgetCategory: editing.category, widgetAmount: amount } })}
           />
         )}
         {editing && tab === "budget" && (

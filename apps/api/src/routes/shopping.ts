@@ -45,7 +45,7 @@ shoppingRouter.get("/", async (req, res) => {
   res.json({
     groups: groups.map((g) => ({
       id: g.id, name: g.name, weekly: g.weekly,
-      items: g.items.map((i) => ({ id: i.id, name: i.name, checked: i.checked })),
+      items: g.items.map((i) => ({ id: i.id, name: i.name, checked: i.checked, price: i.price })),
     })),
   });
 });
@@ -78,15 +78,15 @@ shoppingRouter.delete("/groups/:id", async (req, res) => {
 });
 
 shoppingRouter.post("/groups/:id/items", async (req, res) => {
-  const { name } = parse(z.object({ name: nameField }), req.body);
+  const { name, price } = parse(z.object({ name: nameField, price: weeklyField.default(0) }), req.body);
   const group = await ownGroup(req.userId, String(req.params.id));
   const last = await prisma.shoppingItem.aggregate({ where: { groupId: group.id }, _max: { position: true } });
-  const item = await prisma.shoppingItem.create({ data: { groupId: group.id, name, position: (last._max.position ?? -1) + 1 } });
+  const item = await prisma.shoppingItem.create({ data: { groupId: group.id, name, price, position: (last._max.position ?? -1) + 1 } });
   res.status(201).json({ item });
 });
 
 shoppingRouter.patch("/items/:id", async (req, res) => {
-  const data = parse(z.object({ name: nameField.optional(), checked: z.boolean().optional() }), req.body);
+  const data = parse(z.object({ name: nameField.optional(), checked: z.boolean().optional(), price: weeklyField.optional() }), req.body);
   const item = await ownItem(req.userId, String(req.params.id));
   res.json({ item: await prisma.shoppingItem.update({ where: { id: item.id }, data }) });
 });

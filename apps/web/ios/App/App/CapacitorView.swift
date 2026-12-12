@@ -20,6 +20,10 @@ final class FinanzasBridgeViewController: CAPBridgeViewController {
         scrollView.bounces = false
         scrollView.alwaysBounceVertical = false
         scrollView.alwaysBounceHorizontal = false
+        // Nunca hacer zoom: ni al escribir en un campo ni al pellizcar
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 1
+        scrollView.pinchGestureRecognizer?.isEnabled = false
     }
 }
 

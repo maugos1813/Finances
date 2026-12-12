@@ -9,17 +9,17 @@ export function Money({ value, className = "" }: { value: number; className?: st
 }
 
 /** Campo de monto estilo caja registradora: siempre guarda un entero en unidad mínima. */
-export function AmountInput({ value, onChange, autoFocus }: { value: number; onChange: (v: number) => void; autoFocus?: boolean }) {
+export function AmountInput({ value, onChange, autoFocus, compact, placeholder }: { value: number; onChange: (v: number) => void; autoFocus?: boolean; compact?: boolean; placeholder?: string }) {
   const { user } = useApp();
   const currency = user?.currency ?? "CLP";
   const d = fractionDigits(currency);
   const display = value ? formatMoney(value, currency) : "";
   return (
     <input
-      className="field num text-center text-3xl font-semibold tracking-tight"
+      className={compact ? "num w-24 shrink-0 bg-transparent py-1 text-right text-base outline-none placeholder:text-zinc-400" : "field num text-center text-3xl font-semibold tracking-tight"}
       inputMode="numeric"
       autoFocus={autoFocus}
-      placeholder={formatMoney(0, currency)}
+      placeholder={placeholder ?? formatMoney(0, currency)}
       value={display}
       onChange={(e) => {
         const digits = e.target.value.replace(/\D/g, "").slice(0, 12);

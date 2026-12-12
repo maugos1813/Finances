@@ -21,10 +21,13 @@ export function Expenses() {
   const location = useLocation();
   const navigate = useNavigate();
   const [preset, setPreset] = useState("");
+  const [presetAmount, setPresetAmount] = useState(0);
   useEffect(() => {
     const category = location.state?.widgetCategory;
     if (typeof category !== "string") return;
     setPreset(category);
+    const amount = location.state?.widgetAmount;
+    setPresetAmount(typeof amount === "number" && amount > 0 ? amount : 0);
     setEditing("new");
     navigate(location.pathname, { replace: true, state: null });
   }, [location, navigate]);
@@ -54,12 +57,13 @@ export function Expenses() {
         </section>
       ))}
 
-      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setEditing("new"); }} />}
+      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setPresetAmount(0); setEditing("new"); }} />}
       <Sheet open={!closed && editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
         {editing !== null && (
           <ExpenseForm
             key={editing === "new" ? preset : editing.id}
             preset={preset}
+            presetAmount={presetAmount}
             editing={editing === "new" ? null : editing}
             defaultDate={defaultDateFor(month)}
             month={month}
@@ -115,10 +119,10 @@ function ExpenseRow({ expense: e, locked, onEdit, onChange }: { expense: Expense
   );
 }
 
-function ExpenseForm({ preset, editing, defaultDate, month, onSaved }: { preset: string; editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
+function ExpenseForm({ preset, presetAmount = 0, editing, defaultDate, month, onSaved }: { preset: string; presetAmount?: number; editing: Expense | null; defaultDate: string; month: string; onSaved: () => void }) {
   const { version } = useCategories();
   const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month, version]);
-  const [amount, setAmount] = useState(editing?.amount ?? 0);
+  const [amount, setAmount] = useState(editing?.amount ?? presetAmount);
   const [category, setCategory] = useState(editing?.category ?? preset);
   const [note, setNote] = useState(editing?.note ?? "");
   const [date, setDate] = useState(editing ? isoDay(editing.date) : defaultDate);

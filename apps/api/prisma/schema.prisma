@@ -74,6 +74,8 @@ model ShoppingItem {
   group     ShoppingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   name      String
   checked   Boolean       @default(false)
+  /// Precio estimado en unidad mínima; al marcarlo se descuenta del monto semanal del grupo
+  price     Int           @default(0)
   position  Int           @default(0)
   createdAt DateTime      @default(now())
 
