@@ -11,6 +11,23 @@ export function Savings() {
   const { data, error, reload } = useAsync(() => api.get<SavingsData>("/savings").then((r) => r.data), []);
   const [editing, setEditing] = useState<Goal | "new" | null>(null);
   const [move, setMove] = useState<Move | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState("");
+
+  async function removeEntry(e: SavingsData["entries"][number]) {
+    const what = e.kind === "transfer" ? "este traspaso (se deshacen las dos partes)" : e.kind === "deposit" ? "este aporte (el dinero vuelve a tu Disponible)" : "este retiro (el dinero vuelve al ahorro)";
+    if (!confirm(`¿Borrar ${what}?`)) return;
+    setRemoving(e.id);
+    setRemoveError("");
+    try {
+      await api.delete(`/savings/entries/${e.id}`);
+      reload();
+    } catch (err) {
+      setRemoveError(errorMessage(err));
+    } finally {
+      setRemoving(null);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -74,10 +91,11 @@ export function Savings() {
       {data && data.entries.length > 0 && (
         <section>
           <p className="mb-1.5 px-1 text-xs font-medium tracking-wide text-zinc-400 uppercase">Movimientos</p>
+          <ErrorText>{removeError}</ErrorText>
           <ul className="card divide-y divide-zinc-100 dark:divide-zinc-800">
             {data.entries.map((e) => (
-              <li key={e.id} className="flex items-center justify-between px-4 py-3">
-                <div>
+              <li key={e.id} className="flex items-center justify-between gap-2 px-4 py-3">
+                <div className="flex-1">
                   <p className="text-sm">{e.note}</p>
                   <p className="text-xs text-zinc-500">
                     {shortDate(e.createdAt)}
@@ -88,6 +106,18 @@ export function Savings() {
                   value={e.kind === "transfer" ? Math.abs(e.amount) : e.amount}
                   className={`text-sm font-medium ${e.kind !== "transfer" && e.amount > 0 ? "text-emerald-600" : ""}`}
                 />
+                {e.kind === "close" ? (
+                  <span className="size-8" title="Viene del cierre de un mes: se deshace reabriendo ese mes" />
+                ) : (
+                  <button
+                    className="rounded-full p-2 text-zinc-400 hover:text-red-600 disabled:opacity-40"
+                    disabled={removing === e.id}
+                    onClick={() => removeEntry(e)}
+                    aria-label="Borrar movimiento"
+                  >
+                    <Icon name="trash" className="size-4" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

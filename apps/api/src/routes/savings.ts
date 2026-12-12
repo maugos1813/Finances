@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parse } from "../lib/http.js";
 import { amountField, dateField } from "../lib/dates.js";
-import { assertOpen, monthDate, monthTotals, parseMonth, today } from "../lib/months.js";
+import { assertOpen, monthDate, monthName, monthTotals, parseMonth, today } from "../lib/months.js";
 
 export const savingsRouter = Router();
 
@@ -139,4 +139,39 @@ savingsRouter.post("/move", async (req, res) => {
     ],
   });
   res.status(201).json({ ok: true });
+});
+
+/**
+ * Borrar un movimiento:
+ *  - aporte / retiro: el dinero vuelve al (o sale del) Disponible de su mes; ese mes debe estar abierto.
+ *  - traspaso: se borran las dos partes (sale y entra).
+ *  - lo enviado al cerrar un mes no se borra aquí: se deshace reabriendo ese mes.
+ * Nunca deja una meta o el ahorro libre en negativo.
+ */
+savingsRouter.delete("/entries/:id", async (req, res) => {
+  const userId = req.userId;
+  const entry = await prisma.savingsEntry.findFirst({ where: { id: String(req.params.id), userId } });
+  if (!entry) throw new HttpError(404, "Movimiento no encontrado");
+  if (entry.closeId) throw new HttpError(409, `Este ahorro viene del cierre de ${entry.month ? monthName(entry.month) : "un mes"}. Reabre ese mes desde Inicio para deshacerlo.`);
+
+  let toDelete = [entry];
+  if (entry.month) {
+    await assertOpen(userId, monthDate(entry.month));
+  } else {
+    // Traspaso: buscar su otra mitad (misma nota y hora, monto opuesto)
+    const pair = await prisma.savingsEntry.findFirst({
+      where: { userId, id: { not: entry.id }, month: null, closeId: null, note: entry.note, createdAt: entry.createdAt, amount: -entry.amount },
+    });
+    if (pair) toDelete = [entry, pair];
+  }
+
+  const { byGoal } = await balances(userId);
+  for (const e of toDelete) {
+    const after = (byGoal.get(e.goalId) ?? 0) - e.amount;
+    byGoal.set(e.goalId, after);
+    if (after < 0) throw new HttpError(400, "No se puede borrar: ese dinero ya se retiró o se movió. Borra primero los movimientos posteriores.");
+  }
+
+  await prisma.savingsEntry.deleteMany({ where: { userId, id: { in: toDelete.map((e) => e.id) } } });
+  res.status(204).end();
 });
