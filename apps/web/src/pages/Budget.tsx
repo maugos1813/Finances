@@ -1,7 +1,8 @@
 import { dailyBudget, remainingDays } from "../lib/dailyBudget";
 import { shortDate, todayISO } from "../lib/dates";
 import type { Expense } from "../lib/types";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import type { BudgetItem, Budgets, Recurring } from "../lib/types";
@@ -26,6 +27,19 @@ export function Budget() {
   };
 
   const data = budgets.data;
+  // Desde Inicio se puede abrir una categoría directamente (p. ej. su lista de compras)
+  const location = useLocation();
+  const navigate = useNavigate();
+  const wanted = (location.state as { category?: string; tab?: "budget" | "list" } | null) ?? null;
+  useEffect(() => {
+    if (!wanted?.category || !data) return;
+    const item = data.items.find((i) => i.category === wanted.category);
+    if (item) {
+      if (wanted.tab) chooseTab(wanted.tab);
+      setEditing(item);
+    }
+    navigate(".", { replace: true, state: null });
+  }, [wanted, data, navigate]);
   const withBudget = data?.items.filter((i) => i.budget > 0) ?? [];
   const empty = data?.items.filter((i) => i.budget === 0) ?? [];
 

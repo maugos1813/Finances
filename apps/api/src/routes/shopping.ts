@@ -35,6 +35,25 @@ async function ownItem(userId: string, id: string) {
 
 const order = [{ position: "asc" as const }, { createdAt: "asc" as const }];
 
+/** GET /shopping/overview?month=2026-12 · por categoría con lista: lo comprado en cada semana del mes (para Inicio). */
+shoppingRouter.get("/overview", async (req, res) => {
+  const month = parseMonth(typeof req.query.month === "string" ? req.query.month : today().month);
+  const groups = await prisma.shoppingGroup.findMany({
+    where: { userId: req.userId },
+    select: {
+      category: { select: { name: true } },
+      items: { select: { checks: { where: { week: { startsWith: `${month}-` } }, select: { week: true, price: true, expense: { select: { amount: true } } } } } },
+    },
+  });
+  const byCategory = new Map<string, Record<string, number>>();
+  for (const g of groups) {
+    const weeks = byCategory.get(g.category.name) ?? {};
+    for (const i of g.items) for (const c of i.checks) weeks[c.week] = (weeks[c.week] ?? 0) + (c.expense?.amount ?? c.price);
+    byCategory.set(g.category.name, weeks);
+  }
+  res.json({ lists: [...byCategory].map(([category, weeks]) => ({ category, weeks })) });
+});
+
 /** GET /shopping?category=Comida&month=2026-12 · "bought" = semanas del mes en que se marcó (con su precio). */
 shoppingRouter.get("/", async (req, res) => {
   const cat = await categoryByName(req.userId, req.query.category);

@@ -9,20 +9,27 @@ import { monthLabel } from "../lib/dates";
 import { ErrorText, Icon, Money, useAsync } from "../components/ui";
 import { CloseMonthSheet } from "../components/CloseMonth";
 import { notifyChanged } from "../components/Alerts";
+import { MonthChart, TodayAllowance, TopCategories, Upcoming, WeeklyShopping, useHomeData } from "../components/HomeBlocks";
 
 export function Home() {
   const { month, user } = useApp();
   const { data, error, reload } = useAsync(() => api.get<SummaryV2>("/summary", { params: { month } }).then((r) => r.data), [month]);
+  const home = useHomeData(month);
   const [closing, setClosing] = useState<string | null>(null);
   const [reopenError, setReopenError] = useState("");
   const refresh = () => {
     reload();
+    home.reload();
     notifyChanged(); // la campanita recalcula sus avisos
   };
   useEffect(() => {
-    window.addEventListener("finanzas:changed", reload);
-    return () => window.removeEventListener("finanzas:changed", reload);
-  }, [reload]);
+    const again = () => {
+      reload();
+      home.reload();
+    };
+    window.addEventListener("finanzas:changed", again);
+    return () => window.removeEventListener("finanzas:changed", again);
+  }, [reload, home]);
 
   async function reopen() {
     if (!confirm(`¿Reabrir ${monthLabel(month).toLowerCase()}? Se deshará el traspaso o ahorro que hiciste al cerrarlo.`)) return;
@@ -57,6 +64,7 @@ export function Home() {
       <section className="px-1 pt-4 pb-2">
         <p className="text-sm text-zinc-500">{user?.name ? `Hola, ${user.name.split(" ")[0]}. ` : ""}Disponible para gastar</p>
         <Money value={data?.available ?? 0} className={`mt-1 block text-5xl font-semibold tracking-tight ${data && data.available < 0 ? "text-red-600" : ""}`} />
+        {data && home.data && <TodayAllowance summary={data} data={home.data} />}
         {data && data.income === 0 && (
           <Link to="/ingresos" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">
             Registra tu estipendio del mes <Icon name="right" className="size-4" />
@@ -64,31 +72,29 @@ export function Home() {
         )}
       </section>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Link to="/ingresos" className="card p-4">
+      {home.data && (
+        <>
+          <WeeklyShopping data={home.data} />
+          <MonthChart data={home.data} />
+          <TopCategories data={home.data} />
+          <Upcoming data={home.data} />
+        </>
+      )}
+
+      <div className="grid grid-cols-3 gap-2">
+        <Link to="/ingresos" className="card p-3">
           <p className="text-xs text-zinc-500">Ingresos</p>
-          <Money value={data?.income ?? 0} className="mt-1 block text-lg font-semibold" />
-          <p className="mt-0.5 text-xs text-zinc-400">{data?.incomeCount ?? 0} registro(s)</p>
+          <Money value={data?.income ?? 0} className="mt-1 block text-sm font-semibold" />
         </Link>
-        <Link to="/gastos" className="card p-4">
+        <Link to="/gastos" className="card p-3">
           <p className="text-xs text-zinc-500">Gastos</p>
-          <Money value={data?.spent ?? 0} className="mt-1 block text-lg font-semibold" />
-          <p className="mt-0.5 text-xs text-zinc-400">{data?.expenseCount ?? 0} registro(s)</p>
+          <Money value={data?.spent ?? 0} className="mt-1 block text-sm font-semibold" />
+        </Link>
+        <Link to="/ahorro" className="card p-3">
+          <p className="text-xs text-zinc-500">Ahorro</p>
+          <Money value={data?.savingsTotal ?? 0} className="mt-1 block text-sm font-semibold text-emerald-600" />
         </Link>
       </div>
-
-      <Link to="/ahorro" className="card flex items-center justify-between p-4">
-        <div>
-          <p className="text-sm font-medium">Ahorro y metas</p>
-          {data && data.saved !== 0 && (
-            <p className="text-xs text-zinc-500">
-              {data.saved > 0 ? "Apartaste " : "Retiraste "}
-              <Money value={Math.abs(data.saved)} /> este mes
-            </p>
-          )}
-        </div>
-        <Money value={data?.savingsTotal ?? 0} className="font-semibold text-emerald-600" />
-      </Link>
 
       {!data?.closed && data && (data.incomeCount > 0 || data.expenseCount > 0) && (
         <button className="w-full py-2 text-center text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white" onClick={() => setClosing(month)}>
