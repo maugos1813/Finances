@@ -44,7 +44,7 @@ final class QuickLinkPlugin: CAPPlugin, CAPBridgedPlugin {
 /// y para Siri («Registrar gasto en Finanzas»).
 struct RegistrarGasto: AppIntent {
     static var title: LocalizedStringResource = "Registrar gasto"
-    static var description = IntentDescription("Abre Finanzas con un gasto nuevo ya rellenado. Úsalo en la automatización «Transacción» de Atajos para anotar cada pago con Apple Pay: la app sugiere la categoría según el comercio.")
+    static var description = IntentDescription("Abre Finanzas con un gasto nuevo ya rellenado. Úsalo en la automatización «Transacción» de Atajos para anotar cada pago con el iPhone: la app sugiere la categoría según el comercio.")
     static var openAppWhenRun = true
 
     @Parameter(title: "Importe") var importe: String?
