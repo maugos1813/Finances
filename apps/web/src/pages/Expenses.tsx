@@ -12,7 +12,7 @@ import { CategoryPicker } from "../components/Categories";
 import { useCategories } from "../lib/categories";
 import { haptic, toast } from "../lib/feedback";
 import { formatMoney } from "../lib/money";
-import { suggestCategory } from "../lib/quickAdd";
+import { quickLink, suggestCategory } from "../lib/quickAdd";
 import { isNative } from "../lib/native";
 import { TicketScanSheet } from "../components/TicketScan";
 
@@ -31,6 +31,8 @@ export function Expenses() {
   const [preset, setPreset] = useState("");
   const [presetAmount, setPresetAmount] = useState(0);
   const [presetNote, setPresetNote] = useState("");
+  const [presetDate, setPresetDate] = useState("");
+  const [presetPayment, setPresetPayment] = useState("");
   const [scanning, setScanning] = useState(false);
   useEffect(() => {
     const category = location.state?.widgetCategory;
@@ -40,6 +42,11 @@ export function Expenses() {
     setPresetAmount(typeof amount === "number" && amount > 0 ? amount : 0);
     const note = location.state?.widgetNote;
     setPresetNote(typeof note === "string" ? note.slice(0, 300) : "");
+    const date = location.state?.widgetDate;
+    setPresetDate(typeof date === "string" ? date : "");
+    const payment = location.state?.widgetPayment;
+    setPresetPayment(typeof payment === "string" ? payment : "");
+    if (typeof date === "string" && date) setMonth(date.slice(0, 7));
     setEditing("new");
     navigate(location.pathname, { replace: true, state: null });
   }, [location, navigate]);
@@ -89,19 +96,24 @@ export function Expenses() {
         </section>
       ))}
 
-      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setPresetAmount(0); setPresetNote(""); setEditing("new"); }} />}
+      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setPresetAmount(0); setPresetNote(""); setPresetDate(""); setPresetPayment(""); setEditing("new"); }} />}
       <TicketScanSheet open={scanning} month={month} onClose={() => setScanning(false)} onSaved={() => { setScanning(false); reload(); }} />
       <Sheet open={!closed && editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
         {editing !== null && (
           <ExpenseForm
-            key={editing === "new" ? `${preset}|${presetAmount}|${presetNote}` : editing.id}
+            key={editing === "new" ? `${preset}|${presetAmount}|${presetNote}|${presetDate}|${presetPayment}` : editing.id}
             preset={preset}
             presetAmount={presetAmount}
             presetNote={presetNote}
             editing={editing === "new" ? null : editing}
-            defaultDate={defaultDateFor(month)}
+            defaultDate={presetDate || defaultDateFor(month)}
             month={month}
             onSaved={(id) => {
+              // El pago guardado desde la automatización ya es un gasto: sale de «Pagos por anotar»
+              if (editing === "new" && id && presetPayment) {
+                void quickLink.dismissPayment({ id: presetPayment }).catch(() => {});
+                setPresetPayment("");
+              }
               setEditing(null);
               setFresh(id ?? null);
               reload();

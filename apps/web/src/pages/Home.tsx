@@ -7,6 +7,7 @@ import { faceIdEnabled, isNative } from "../lib/native";
 import type { SummaryV2 } from "../lib/types";
 import { currentMonth, monthLabel } from "../lib/dates";
 import { AffordSheet } from "../components/Afford";
+import { PendingPayments } from "../components/PendingPayments";
 import { AnimatedMoney, ErrorText, Icon, Money, useAsync } from "../components/ui";
 import { CloseMonthSheet } from "../components/CloseMonth";
 import { notifyChanged } from "../components/Alerts";
@@ -47,6 +48,7 @@ export function Home() {
   return (
     <div className="space-y-4">
       <BiometricBanner />
+      <PendingPayments />
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
 
       {data?.closed && (

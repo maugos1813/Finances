@@ -1,8 +1,11 @@
 import UIKit
+import UserNotifications
 import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Antes de terminar de arrancar: así no se pierde el toque en «Anota tu pago» con la app cerrada
+        UNUserNotificationCenter.current().delegate = NotificationHandler.shared
         return true
     }
 

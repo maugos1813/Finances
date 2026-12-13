@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { currentMonth } from "./lib/dates";
 import { isNative } from "./lib/native";
-import { parseAmount, quickLink } from "./lib/quickAdd";
+import { expenseLinkState, quickLink } from "./lib/quickAdd";
 import { fractionDigits } from "./lib/money";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,16 +38,8 @@ function Router() {
       if (url.protocol !== "finanzaswidget:") return;
       setMonth(currentMonth());
       // gasto?categoria=…&importe=…&comercio=… (widget, Siri o la automatización de Wallet en Atajos)
-      if (url.host === "gasto") {
-        const digits = fractionDigits(user?.currency ?? "EUR");
-        navigate("/gastos", {
-          state: {
-            widgetCategory: url.searchParams.get("categoria") ?? "",
-            widgetAmount: parseAmount(url.searchParams.get("importe"), digits),
-            widgetNote: url.searchParams.get("comercio") ?? "",
-          },
-        });
-      } else if (url.host === "presupuestos") navigate("/presupuesto");
+      if (url.host === "gasto") navigate("/gastos", { state: expenseLinkState(raw, fractionDigits(user?.currency ?? "EUR")) });
+      else if (url.host === "presupuestos") navigate("/presupuesto");
     }
     const takePending = () => void quickLink.take().then(r => { if (r.url) open(r.url); }).catch(() => {});
     const listener = App.addListener("appUrlOpen", event => open(event.url));

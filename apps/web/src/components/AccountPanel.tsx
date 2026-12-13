@@ -9,6 +9,7 @@ import { biometricLabel, canUseBiometrics, registerPasskey, setPasskeyHint } fro
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import { ErrorText, Icon, Sheet, useScrollLock } from "./ui";
 import { CategoryManager } from "./Categories";
+import { quickLink, type NotificationStatus } from "../lib/quickAdd";
 import { faceIdDeviceId, faceIdEnabled, forgetDevice, isNative, saveSession } from "../lib/native";
 
 const CURRENCIES = ["CLP", "USD", "EUR", "MXN", "ARS", "COP", "PEN", "BRL"];
@@ -313,19 +314,32 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Cómo anotar gastos sin escribir: Apple Pay (automatización de Atajos), Siri y el widget de bloqueo. */
+/** Cómo anotar gastos sin escribir: automatización de pagos (Atajos), Siri y el widget de bloqueo. */
 function QuickSetup() {
+  const [status, setStatus] = useState<NotificationStatus | null>(null);
+  useEffect(() => { quickLink.notificationStatus().then((r) => setStatus(r.status)).catch(() => {}); }, []);
   const steps = [
-    "Abre la app Atajos y ve a la pestaña «Automatización».",
-    "Toca «+», elige «Transacción» y marca tus tarjetas de Wallet. Elige «Ejecutar inmediatamente».",
-    "Toca «Siguiente», luego «Nueva automatización en blanco», y añade la acción «Registrar gasto» de Finanzas.",
-    "Toca «Importe», elige «Entrada del atajo» y después su propiedad «Importe». Haz lo mismo en «Comercio» con la propiedad «Comercio».",
+    "Abre la app Atajos, pestaña «Automatización», y toca «+».",
+    "Elige «Transacción», marca todas tus tarjetas, «Ejecutar inmediatamente» y «Siguiente».",
+    "Toca «Nueva automatización en blanco» y añade la acción «Anotar pago» de Finanzas.",
+    "Toca «Importe» y elige «Entrada del atajo»; toca la burbuja, cambia «Tipo» a «Transacción» y elige «Importe». Repite en «Comercio» con la propiedad «Comercio».",
   ];
   return (
     <div className="space-y-5 text-sm">
       <section>
         <p className="font-medium">Cada pago con Apple Pay, anotado</p>
-        <p className="mt-1 text-zinc-500">Al pagar con el iPhone se abre Finanzas con el importe y el comercio ya puestos. La categoría se sugiere según dónde compraste antes: solo confirmas.</p>
+        <p className="mt-1 text-zinc-500">Al pagar acercando el teléfono al datáfono, Finanzas guarda el pago (aunque esté bloqueado) y te avisa. Toca el aviso, confirma la categoría y listo.</p>
+        <div className="mt-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">
+          {status === "granted" ? (
+            <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400"><Icon name="check" className="size-4" /> Avisos de pagos activados</p>
+          ) : status === "denied" ? (
+            <p className="text-zinc-500">Los avisos están desactivados. Actívalos en Ajustes › Notificaciones › Finanzas. Mientras tanto, los pagos aparecen en Inicio como «Pagos por anotar».</p>
+          ) : (
+            <button className="btn btn-primary w-full" onClick={() => quickLink.requestNotifications().then((r) => setStatus(r.status)).catch(() => {})}>
+              Activar avisos de pagos
+            </button>
+          )}
+        </div>
         <ol className="mt-3 space-y-2">
           {steps.map((s, i) => (
             <li key={i} className="flex gap-3">
@@ -334,10 +348,11 @@ function QuickSetup() {
             </li>
           ))}
         </ol>
+        <p className="mt-2 text-xs text-zinc-500">Solo salta al pagar acercando el teléfono a un datáfono; no con pagos en webs ni con la tarjeta física.</p>
       </section>
       <section>
         <p className="font-medium">Con la voz</p>
-        <p className="mt-1 text-zinc-500">Di «Oye Siri, registrar gasto en Finanzas» y se abre el formulario.</p>
+        <p className="mt-1 text-zinc-500">Di «Oye Siri, registrar gasto en Finanzas» y se abre el formulario (con Siri en español).</p>
       </section>
       <section>
         <p className="font-medium">Desde la pantalla de bloqueo</p>
