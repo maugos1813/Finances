@@ -1,4 +1,4 @@
-import { useEffect, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../lib/app";
 import { formatMoney, fractionDigits } from "../lib/money";
@@ -6,6 +6,33 @@ import { formatMoney, fractionDigits } from "../lib/money";
 export function Money({ value, className = "" }: { value: number; className?: string }) {
   const { user, hidden } = useApp();
   return <span className={`num ${className}`}>{hidden ? "••••••" : formatMoney(value, user?.currency ?? "CLP")}</span>;
+}
+
+/** Monto que "cuenta" hasta su valor nuevo (p. ej. el disponible de Inicio al cambiar). */
+export function AnimatedMoney({ value, className = "" }: { value: number; className?: string }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 650);
+      const eased = 1 - (1 - k) ** 3;
+      const v = Math.round(start + (value - start) * eased);
+      from.current = v;
+      setShown(v);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <Money value={shown} className={className} />;
 }
 
 /** Campo de monto estilo caja registradora: siempre guarda un entero en unidad mínima. */
@@ -57,10 +84,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return createPortal(
     // El borde inferior sigue al teclado (--kb, ver setupKeyboard): el panel nunca queda tapado.
     <div className="fixed inset-x-0 top-0 bottom-[var(--kb,0px)] z-50 flex items-end justify-center transition-[bottom] duration-200 ease-out sm:items-center" role="dialog" aria-modal="true" aria-label={title} onSubmit={(e) => e.stopPropagation()}>
-      <div className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fixed inset-0 animate-fade-in bg-zinc-950/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         onFocus={keepFieldVisible}
-        className="relative max-h-[calc(100%-env(safe-area-inset-top)-0.5rem)] w-full max-w-md touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900 [.keyboard-open_&]:pb-5"
+        className="relative max-h-[calc(100%-env(safe-area-inset-top)-0.5rem)] w-full animate-sheet-in max-w-md touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl dark:bg-zinc-900 [.keyboard-open_&]:pb-5"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -159,6 +186,8 @@ const paths: Record<string, string> = {
   printer: "M7 8V4h10v4M5 8h14v8h-3v4H8v-4H5zM8 14h8",
   repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
 };
 

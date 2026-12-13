@@ -16,6 +16,7 @@ final class FinanzasBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(BudgetWidgetPlugin())
+        bridge?.registerPluginInstance(FeedbackPlugin())
         guard let scrollView = webView?.scrollView else { return }
         scrollView.bounces = false
         scrollView.alwaysBounceVertical = false
@@ -48,5 +49,28 @@ final class BudgetWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
         if updated { defaults.set(json, forKey: "snapshot") }
         if changedOwner || updated { WidgetCenter.shared.reloadTimelines(ofKind: "DailyBudget") }
         call.resolve()
+    }
+}
+
+/// Vibración háptica del iPhone (Taptic Engine) para confirmar acciones: registrar, marcar, borrar.
+@objc(FeedbackPlugin)
+final class FeedbackPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "FeedbackPlugin"
+    let jsName = "Feedback"
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)]
+
+    @objc func haptic(_ call: CAPPluginCall) {
+        let kind = call.getString("kind") ?? "light"
+        DispatchQueue.main.async {
+            switch kind {
+            case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case "warning": UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            case "error": UINotificationFeedbackGenerator().notificationOccurred(.error)
+            case "select": UISelectionFeedbackGenerator().selectionChanged()
+            case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            call.resolve()
+        }
     }
 }

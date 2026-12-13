@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
+import { toast } from "../lib/feedback";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, shortDate } from "../lib/dates";
 import { calcTithe, formatPercent } from "../lib/money";
@@ -149,6 +150,7 @@ function IncomeFormBody({ editing, defaultDate, rate, onSaved }: { editing: Inco
       const body = { amount, source, date, note: note || null };
       if (editing) await api.patch(`/incomes/${editing.id}`, body);
       else await api.post("/incomes", body);
+      toast("success", editing ? "Ingreso actualizado" : "Ingreso registrado", source || undefined);
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -164,6 +166,7 @@ function IncomeFormBody({ editing, defaultDate, rate, onSaved }: { editing: Inco
     setBusy(true);
     try {
       await api.delete(`/incomes/${editing.id}`);
+      toast("info", "Ingreso eliminado");
       onSaved();
     } catch (err) {
       setError(errorMessage(err));

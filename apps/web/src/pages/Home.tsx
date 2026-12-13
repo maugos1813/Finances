@@ -6,7 +6,7 @@ import { biometricLabel, canUseBiometrics, registerPasskey } from "../lib/passke
 import { faceIdEnabled, isNative } from "../lib/native";
 import type { SummaryV2 } from "../lib/types";
 import { monthLabel } from "../lib/dates";
-import { ErrorText, Icon, Money, useAsync } from "../components/ui";
+import { AnimatedMoney, ErrorText, Icon, Money, useAsync } from "../components/ui";
 import { CloseMonthSheet } from "../components/CloseMonth";
 import { notifyChanged } from "../components/Alerts";
 import { MonthChart, TodayAllowance, TopCategories, Upcoming, WeeklyShopping, useHomeData } from "../components/HomeBlocks";
@@ -63,7 +63,7 @@ export function Home() {
 
       <section className="px-1 pt-4 pb-2">
         <p className="text-sm text-zinc-500">{user?.name ? `Hola, ${user.name.split(" ")[0]}. ` : ""}Disponible para gastar</p>
-        <Money value={data?.available ?? 0} className={`mt-1 block text-5xl font-semibold tracking-tight ${data && data.available < 0 ? "text-red-600" : ""}`} />
+        <AnimatedMoney value={data?.available ?? 0} className={`mt-1 block text-5xl font-semibold tracking-tight ${data && data.available < 0 ? "text-red-600" : ""}`} />
         {data && home.data && <TodayAllowance summary={data} data={home.data} />}
         {data && data.income === 0 && (
           <Link to="/ingresos" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">
@@ -95,6 +95,15 @@ export function Home() {
           <Money value={data?.savingsTotal ?? 0} className="mt-1 block text-sm font-semibold text-emerald-600" />
         </Link>
       </div>
+
+      {data && (data.incomeCount > 0 || data.expenseCount > 0) && (
+        <Link to={`/resumen/${month}`} className="card flex items-center justify-between p-4">
+          <span className="flex items-center gap-2.5 text-sm font-medium">
+            <Icon name="sparkle" className="size-5 text-amber-500" /> Resumen de {monthLabel(month).split(" ")[0].toLowerCase()}
+          </span>
+          <Icon name="right" className="size-4 text-zinc-400" />
+        </Link>
+      )}
 
       {!data?.closed && data && (data.incomeCount > 0 || data.expenseCount > 0) && (
         <button className="w-full py-2 text-center text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white" onClick={() => setClosing(month)}>

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
+import { haptic, toast } from "../lib/feedback";
+import { formatMoney } from "../lib/money";
 import { useApp } from "../lib/app";
 import { fractionDigits } from "../lib/money";
 import { monthLabel } from "../lib/dates";
@@ -56,6 +58,8 @@ export function ShoppingList({ category, monthly, onChange }: { category: string
 
   function toggle(groupId: string, item: Item, week: string) {
     const checked = !boughtIn(item, week);
+    if (checked && item.price > 0) toast("success", `${item.name} comprado`, `Gasto de ${formatMoney(item.price, user?.currency ?? "EUR")} en ${category}`);
+    else haptic("select");
     updateItem(groupId, item.id, (i) => ({ ...i, bought: checked ? [...i.bought, { week, price: i.price }] : i.bought.filter((b) => b.week !== week) }));
     return run(() => api.put(`/shopping/items/${item.id}/check`, { week, checked })).then(() => onChange?.());
   }

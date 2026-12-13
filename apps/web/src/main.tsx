@@ -18,6 +18,7 @@ import { Settings } from "./pages/Settings";
 import { Budget } from "./pages/Budget";
 import { Savings } from "./pages/Savings";
 import { History } from "./pages/History";
+import { MonthSummary } from "./pages/MonthSummary";
 import { Privacy } from "./pages/Privacy";
 
 let launchHandled = false;
@@ -61,6 +62,7 @@ function Router() {
         <Route path="ajustes" element={<Settings />} />
         <Route path="ahorro" element={<Savings />} />
         <Route path="historial" element={<History />} />
+        <Route path="resumen/:month" element={<MonthSummary />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

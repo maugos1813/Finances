@@ -22,6 +22,31 @@ const body = z.object({
   date: dateField,
 });
 
+/**
+ * Buscar en todos los meses: por nota o categoría (sin distinguir mayúsculas) o por monto exacto ("12,50").
+ * Devuelve los 60 más recientes.
+ */
+expensesRouter.get("/search", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 60) : "";
+  if (q.length < 2) return void res.json({ expenses: [] });
+  const amountText = q.replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".");
+  const digits = Math.min(3, Math.max(0, Number(req.query.digits ?? 2) || 0)); // decimales de la moneda
+  const asNumber = /^\d+(\.\d{1,3})?$/.test(amountText) ? Math.round(Number(amountText) * 10 ** digits) : null;
+  const expenses = await prisma.expense.findMany({
+    where: {
+      userId: req.userId,
+      OR: [
+        { note: { contains: q, mode: "insensitive" } },
+        { category: { contains: q, mode: "insensitive" } },
+        ...(asNumber ? [{ amount: asNumber }] : []),
+      ],
+    },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    take: 60,
+  });
+  res.json({ expenses });
+});
+
 expensesRouter.get("/", async (req, res) => {
   await ensureRecurring(req.userId, parseMonth(req.query.month));
   const expenses = await prisma.expense.findMany({

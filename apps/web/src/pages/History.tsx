@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { api, errorMessage } from "../lib/api";
 import { openReceipt, shareYearCsv } from "../lib/files";
 import { isNative } from "../lib/native";
@@ -53,7 +54,8 @@ export function History() {
           <p className="mb-1.5 px-1 text-xs font-medium tracking-wide text-zinc-400 uppercase">Mes a mes</p>
           <ul className="card divide-y divide-zinc-100 dark:divide-zinc-800">
             {data.months.map((m) => (
-              <li key={m.month} className="px-4 py-3">
+              <li key={m.month}>
+                <Link to={`/resumen/${m.month}`} className="block px-4 py-3">
                 <div className="flex items-baseline justify-between">
                   <p className="text-sm font-medium">
                     {monthLabel(m.month).split(" ")[0]}
@@ -66,6 +68,7 @@ export function History() {
                   <Money value={m.spent - (m.diezmo.total - m.tithe.total)} />
                   {m.saved !== 0 && <> · Ahorro <Money value={m.saved} /></>}
                 </p>
+                </Link>
               </li>
             ))}
           </ul>

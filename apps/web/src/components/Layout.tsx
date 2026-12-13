@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { useApp } from "../lib/app";
 import { currentMonth, monthLabel, shiftMonth } from "../lib/dates";
 import { AlertsBell } from "./Alerts";
+import { Toaster } from "./Toaster";
 import { Icon } from "./ui";
 
 const tabs = [
@@ -15,7 +16,7 @@ const tabs = [
 export function Layout() {
   const { month, setMonth, hidden, toggleHidden } = useApp();
   const { pathname } = useLocation();
-  const monthless = ["/ajustes", "/ahorro", "/historial"].includes(pathname);
+  const monthless = ["/ajustes", "/ahorro", "/historial"].includes(pathname) || pathname.startsWith("/resumen");
   const isCurrent = month === currentMonth();
   return (
     <div className="mx-auto min-h-dvh max-w-md pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -40,6 +41,7 @@ export function Layout() {
         </div>
       </header>
 
+      <Toaster />
       <main className="px-4 pt-2">
         <Outlet />
       </main>

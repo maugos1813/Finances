@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
+import { toast } from "../lib/feedback";
 import { useApp } from "../lib/app";
 import { currentMonth, isoDay, monthLabel, shortDate } from "../lib/dates";
 import type { Goal, Savings as SavingsData } from "../lib/types";
@@ -21,6 +22,7 @@ export function Savings() {
     setRemoveError("");
     try {
       await api.delete(`/savings/entries/${e.id}`);
+      toast("info", "Movimiento borrado");
       reload();
     } catch (err) {
       setRemoveError(errorMessage(err));
@@ -215,6 +217,7 @@ function MoveForm({ move, data, onSaved }: { move: Move; data: SavingsData; onSa
           ? { type: "transfer", amount, fromGoalId: goalId, toGoalId: toId }
           : { type: move.type, amount, month: target, goalId };
       await api.post("/savings/move", body);
+      toast("success", move.type === "transfer" ? "Traspaso hecho" : move.type === "withdraw" ? "Retiro registrado" : "Aporte al ahorro registrado");
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
