@@ -8,13 +8,13 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import "./index.css";
 import { AppProvider, useApp } from "./lib/app";
 import { setupKeyboard } from "./lib/native";
+import { applyTheme } from "./lib/theme";
 import { Layout } from "./components/Layout";
 import { Splash } from "./components/Splash";
 import { Login } from "./pages/Login";
 import { Home } from "./pages/Home";
 import { Incomes } from "./pages/Incomes";
 import { Expenses } from "./pages/Expenses";
-import { Settings } from "./pages/Settings";
 import { Budget } from "./pages/Budget";
 import { Savings } from "./pages/Savings";
 import { History } from "./pages/History";
@@ -59,7 +59,7 @@ function Router() {
         <Route path="ingresos" element={<Incomes />} />
         <Route path="gastos" element={<Expenses />} />
         <Route path="presupuesto" element={<Budget />} />
-        <Route path="ajustes" element={<Settings />} />
+        <Route path="ajustes" element={<Navigate to="/" replace />} />
         <Route path="ahorro" element={<Savings />} />
         <Route path="historial" element={<History />} />
         <Route path="resumen/:month" element={<MonthSummary />} />
@@ -70,6 +70,7 @@ function Router() {
 }
 
 setupKeyboard();
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -57,7 +57,20 @@ final class BudgetWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
 final class FeedbackPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "FeedbackPlugin"
     let jsName = "Feedback"
-    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
+    ]
+
+    /// Tema elegido en la app (Sistema / Claro / Oscuro): fija la barra de estado y los controles nativos.
+    @objc func setTheme(_ call: CAPPluginCall) {
+        let mode = call.getString("mode") ?? "system"
+        DispatchQueue.main.async {
+            let style: UIUserInterfaceStyle = mode == "dark" ? .dark : mode == "light" ? .light : .unspecified
+            self.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = style
+            call.resolve()
+        }
+    }
 
     @objc func haptic(_ call: CAPPluginCall) {
         let kind = call.getString("kind") ?? "light"

@@ -66,18 +66,25 @@ function keepFieldVisible(e: FocusEvent<HTMLElement>) {
 
 let openSheets = 0;
 
+/** Bloquea el scroll de la página mientras un panel está abierto (puede haber uno encima de otro). */
+export function useScrollLock(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    openSheets++;
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (--openSheets === 0) document.body.style.overflow = "";
+    };
+  }, [open]);
+}
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useScrollLock(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    // Puede haber un panel encima de otro: solo se libera el scroll al cerrar el último.
-    openSheets++;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      if (--openSheets === 0) document.body.style.overflow = "";
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
   // En un portal: un panel abierto desde un formulario (p. ej. "Editar categorías") no queda dentro de ese formulario.
@@ -189,6 +196,11 @@ const paths: Record<string, string> = {
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
   sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z",
+  phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2",
+  logout: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
 };
 
 export function Icon({ name, className = "size-5" }: { name: keyof typeof paths | string; className?: string }) {
