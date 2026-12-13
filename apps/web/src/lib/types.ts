@@ -27,8 +27,11 @@ export type BudgetItem = { category: string; budget: number; spent: number; pend
 export type Budgets = { month: string; items: BudgetItem[]; budgetTotal: number; afterTithe: number; saved: number; toAssign: number; unbudgetedSpent: number };
 export type Recurring = { id: string; amount: number; category: string; note: string; dayOfMonth: number; active: boolean; startMonth: string };
 export type Alert = {
-  id: string; level: "danger" | "warning" | "info"; title: string; text: string;
-  amount?: number; link?: string; action?: { type: "close"; month: string };
+  id: string; kind: "action" | "info"; level: "danger" | "warning" | "info"; title: string;
+  /** {clave} se reemplaza por money[clave] con formato de moneda */
+  text: string; money?: Record<string, number>;
+  amount?: number; cta?: string; link?: string; state?: { category: string };
+  action?: { type: "close"; month: string };
 };
 
 export type Goal = { id: string; name: string; target: number; deadline: string | null; balance: number; monthlyNeeded: number | null };

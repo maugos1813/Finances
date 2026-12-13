@@ -30,33 +30,53 @@ export function AlertsBell() {
   }, [alerts]);
 
   const list = alerts.data ?? [];
-  const urgent = list.some((a) => a.level === "danger") ? "bg-red-500" : list.some((a) => a.level === "warning") ? "bg-amber-500" : "bg-zinc-400";
+  const todo = list.filter((a) => a.kind === "action");
+  const info = list.filter((a) => a.kind !== "action");
+  const urgent = todo.some((a) => a.level === "danger") ? "bg-red-500" : todo.some((a) => a.level === "warning") ? "bg-amber-500" : "bg-zinc-500";
+  const card = (a: Alert) => (
+    <li key={a.id}>
+      <AlertCard alert={a} onNavigate={() => setOpen(false)} onClose={(m) => { setOpen(false); setClosing(m); }} />
+    </li>
+  );
 
   return (
     <>
       <button
         className="relative rounded-full p-2 text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
         onClick={() => { alerts.reload(); setOpen(true); }}
-        aria-label={list.length ? `${list.length} avisos` : "Avisos"}
+        aria-label={todo.length ? `${todo.length} avisos por atender` : "Avisos"}
       >
         <Icon name="bell" />
-        {list.length > 0 && (
+        {todo.length > 0 ? (
           <span className={`absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full px-1 text-[10px] leading-4 font-semibold text-white ${urgent}`}>
-            {list.length}
+            {todo.length}
           </span>
-        )}
+        ) : info.length > 0 ? (
+          <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-zinc-400" />
+        ) : null}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Avisos">
         {list.length === 0 ? (
           <p className="py-6 text-center text-sm text-zinc-500">Todo en orden: no tienes avisos.</p>
         ) : (
-          <ul className="space-y-2">
-            {list.map((a) => (
-              <li key={a.id}>
-                <AlertCard alert={a} onNavigate={() => setOpen(false)} onClose={(m) => { setOpen(false); setClosing(m); }} />
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-5">
+            {todo.length > 0 ? (
+              <section className="space-y-2">
+                <h3 className="label">Requiere acción</h3>
+                <ul className="space-y-2">{todo.map(card)}</ul>
+              </section>
+            ) : (
+              <p className="rounded-2xl bg-emerald-50 p-3.5 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                Nada pendiente: vas bien este mes.
+              </p>
+            )}
+            {info.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="label">Para saber</h3>
+                <ul className="space-y-2">{info.map(card)}</ul>
+              </section>
+            )}
+          </div>
         )}
       </Sheet>
       <CloseMonthSheet
@@ -68,18 +88,30 @@ export function AlertsBell() {
   );
 }
 
+/** Texto con {clave} reemplazado por importes con formato de moneda. */
+function AlertText({ text, money }: { text: string; money?: Record<string, number> }) {
+  const parts = text.split(/\{(\w+)\}/);
+  return (
+    <>
+      {parts.map((p, i) => (i % 2 === 1 && money?.[p] !== undefined ? <Money key={i} value={money[p]} className="font-semibold" /> : p))}
+    </>
+  );
+}
+
 function AlertCard({ alert, onClose, onNavigate }: { alert: Alert; onClose: (month: string) => void; onNavigate: () => void }) {
   const body = (
-    <div className={`flex items-start justify-between gap-3 rounded-2xl p-3.5 ring-1 ${levelStyles[alert.level]}`}>
-      <div>
+    <div className={`flex items-center justify-between gap-3 rounded-2xl p-3.5 ring-1 ${levelStyles[alert.level]}`}>
+      <div className="min-w-0">
         <p className="text-sm font-medium">{alert.title}</p>
-        <p className="text-xs opacity-75">{alert.text}</p>
+        <p className="mt-0.5 text-xs opacity-75"><AlertText text={alert.text} money={alert.money} /></p>
       </div>
-      {alert.amount !== undefined && <Money value={alert.amount} className="shrink-0 text-sm font-semibold" />}
-      {alert.action && <span className="shrink-0 rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900">Cerrar</span>}
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        {alert.amount !== undefined && <Money value={alert.amount} className="text-sm font-semibold" />}
+        {alert.cta && <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900">{alert.cta}</span>}
+      </div>
     </div>
   );
   if (alert.action) return <button className="block w-full text-left" onClick={() => onClose(alert.action!.month)}>{body}</button>;
-  if (alert.link) return <Link to={alert.link} className="block" onClick={onNavigate}>{body}</Link>;
+  if (alert.link) return <Link to={alert.link} state={alert.state} className="block" onClick={onNavigate}>{body}</Link>;
   return body;
 }
