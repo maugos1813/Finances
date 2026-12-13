@@ -21,6 +21,20 @@ const FOOD_TEMPLATE = [
   { name: "🛒 Extras", euros: 4 },
 ];
 
+/** Ideas de grupos según la categoría: se crean con un toque y luego se editan. */
+const SUGGESTIONS: [RegExp, string[]][] = [
+  [/transporte|auto|coche|carro/, ["⛽ Combustible", "🚌 Transporte público", "🔧 Mantenimiento"]],
+  [/hogar|casa/, ["🧽 Limpieza", "🧴 Higiene", "🔨 Arreglos"]],
+  [/servicio/, ["💡 Luz", "💧 Agua", "📱 Teléfono e internet"]],
+  [/salud/, ["💊 Farmacia", "🩺 Consultas"]],
+  [/educacion|estudio/, ["📚 Material", "🎓 Cursos"]],
+  [/ocio|entretenimiento/, ["🍿 Salidas", "🎮 Suscripciones"]],
+  [/compra|ropa/, ["👕 Ropa", "🏠 Para casa"]],
+];
+const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const isFood = (category: string) => /comida|aliment|supermercado|mercado/.test(normalize(category));
+const suggestionsFor = (category: string) => SUGGESTIONS.find(([re]) => re.test(normalize(category)))?.[1] ?? [];
+
 const boughtIn = (item: Item, week: string) => item.bought.find((b) => b.week === week);
 
 /**
@@ -95,6 +109,8 @@ export function ShoppingList({ category, monthly, onChange }: { category: string
   const groupsTotal = groups.reduce((s, g) => s + g.weekly, 0);
   const monthName = monthLabel(month).split(" ")[0];
   const short = monthName.slice(0, 3).toLowerCase();
+  const food = isFood(category);
+  const ideas = food ? [] : suggestionsFor(category);
 
   return (
     <div className="space-y-4">
@@ -157,9 +173,34 @@ export function ShoppingList({ category, monthly, onChange }: { category: string
       <ErrorText>{error}</ErrorText>
 
       {groups.length === 0 && (
-        <div className="space-y-2 py-2 text-center">
-          <p className="text-sm text-zinc-500">Organiza tu compra en grupos (Proteínas, Verduras…) y marca lo que compras cada semana.</p>
-          <button className="btn btn-primary w-full py-3" onClick={applyTemplate}>Usar plantilla de alimentación</button>
+        <div className="space-y-3 py-2 text-center">
+          <p className="text-sm text-zinc-500">
+            Organiza {category} en grupos{food ? " (Proteínas, Verduras…)" : ""}, agrega lo que necesitas y márcalo cada semana.
+          </p>
+          <button className="btn btn-primary w-full py-3" onClick={() => setEditing("new")}>
+            <Icon name="plus" className="size-4" /> Crear mi primer grupo
+          </button>
+          {food && (
+            <button className="btn btn-ghost w-full py-3" onClick={applyTemplate}>
+              Usar plantilla de alimentación
+            </button>
+          )}
+          {ideas.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <p className="text-xs text-zinc-400">O empieza con una idea:</p>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {ideas.map((name) => (
+                  <button
+                    key={name}
+                    className="rounded-full bg-zinc-100 px-3 py-1.5 text-sm dark:bg-zinc-800"
+                    onClick={() => run(() => api.post("/shopping/groups", { category, groups: [{ name, weekly: 0 }] }))}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -294,7 +335,7 @@ function GroupForm({ group, onSave, onDelete }: { group: Group | null; onSave: (
         if (name.trim()) onSave({ name: name.trim(), weekly });
       }}
     >
-      <input className="field" placeholder="Nombre (p. ej. 🥩 Proteínas)" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus={!group} />
+      <input className="field" placeholder="Nombre del grupo (p. ej. 🧽 Limpieza)" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus={!group} />
       <div>
         <span className="label">Monto semanal (opcional)</span>
         <AmountInput value={weekly} onChange={setWeekly} />

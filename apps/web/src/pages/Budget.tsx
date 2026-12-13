@@ -161,7 +161,7 @@ export function Budget() {
                 onClick={() => chooseTab(t)}
                 className={`rounded-lg py-1.5 font-medium transition ${tab === t ? "bg-white shadow-sm dark:bg-zinc-950" : "text-zinc-500"}`}
               >
-                {t === "budget" ? "Presupuesto" : "Lista de compras"}
+                {t === "budget" ? "Presupuesto" : "Lista"}
               </button>
             ))}
           </div>
