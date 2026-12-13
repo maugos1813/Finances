@@ -77,31 +77,6 @@ export function Home() {
         </Link>
       </div>
 
-      <Link to={data && data.diezmo.total > 0 ? "/gastos" : "/presupuesto"} className="card block p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">Diezmo del mes</p>
-          {data && data.diezmo.pending > 0 ? (
-            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Pendiente</span>
-          ) : data && data.diezmo.total > 0 ? (
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Al día</span>
-          ) : null}
-        </div>
-        {data && data.diezmo.total === 0 ? (
-          <p className="mt-1 text-sm text-zinc-500">Créalo como gasto fijo con la categoría Diezmo (Presupuesto → Gastos fijos).</p>
-        ) : (
-          <>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-              <div><p className="text-xs text-zinc-500">Total</p><Money value={data?.diezmo.total ?? 0} className="font-medium" /></div>
-              <div><p className="text-xs text-zinc-500">Pagado</p><Money value={data?.diezmo.paid ?? 0} className="font-medium" /></div>
-              <div><p className="text-xs text-zinc-500">Por pagar</p><Money value={data?.diezmo.pending ?? 0} className="font-medium" /></div>
-            </div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, ((data?.diezmo.paid ?? 0) / (data?.diezmo.total || 1)) * 100)}%` }} />
-            </div>
-          </>
-        )}
-      </Link>
-
       <Link to="/ahorro" className="card flex items-center justify-between p-4">
         <div>
           <p className="text-sm font-medium">Ahorro y metas</p>
