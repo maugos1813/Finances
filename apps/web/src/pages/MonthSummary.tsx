@@ -4,6 +4,7 @@ import { currentMonth, isoDay, monthLabel, shiftMonth, shortDate } from "../lib/
 import { remainingDays } from "../lib/dailyBudget";
 import type { Budgets, Expense, SummaryV2 } from "../lib/types";
 import { ErrorText, Icon, Money, Progress, useAsync } from "../components/ui";
+import { MonthRecap } from "../components/MonthRecap";
 
 /** Resumen del mes estilo "tu mes en una mirada": lo que entró, en qué se fue y cómo te fue frente al anterior. */
 export function MonthSummary() {
@@ -38,6 +39,7 @@ export function MonthSummary() {
       </div>
       <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
       {!data && !error && <p className="py-10 text-center text-sm text-zinc-500">Preparando tu resumen…</p>}
+      {data?.summary.closed && <MonthRecap month={month} />}
       {data && <Body month={month} name={name} {...data} />}
     </div>
   );

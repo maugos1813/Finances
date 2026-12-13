@@ -5,7 +5,8 @@ import { useApp } from "../lib/app";
 import { biometricLabel, canUseBiometrics, registerPasskey } from "../lib/passkeys";
 import { faceIdEnabled, isNative } from "../lib/native";
 import type { SummaryV2 } from "../lib/types";
-import { monthLabel } from "../lib/dates";
+import { currentMonth, monthLabel } from "../lib/dates";
+import { AffordSheet } from "../components/Afford";
 import { AnimatedMoney, ErrorText, Icon, Money, useAsync } from "../components/ui";
 import { CloseMonthSheet } from "../components/CloseMonth";
 import { notifyChanged } from "../components/Alerts";
@@ -16,6 +17,7 @@ export function Home() {
   const { data, error, reload } = useAsync(() => api.get<SummaryV2>("/summary", { params: { month } }).then((r) => r.data), [month]);
   const home = useHomeData(month);
   const [closing, setClosing] = useState<string | null>(null);
+  const [afford, setAfford] = useState(false);
   const [reopenError, setReopenError] = useState("");
   const refresh = () => {
     reload();
@@ -65,6 +67,11 @@ export function Home() {
         <p className="text-sm text-zinc-500">{user?.name ? `Hola, ${user.name.split(" ")[0]}. ` : ""}Disponible para gastar</p>
         <AnimatedMoney value={data?.available ?? 0} className={`mt-1 block text-5xl font-semibold tracking-tight ${data && data.available < 0 ? "text-red-600" : ""}`} />
         {data && home.data && <TodayAllowance summary={data} data={home.data} />}
+        {data && data.income > 0 && month === currentMonth() && !data.closed && (
+          <button className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium dark:bg-zinc-800" onClick={() => setAfford(true)}>
+            <Icon name="sparkle" className="size-4 text-amber-500" /> ¿Me lo puedo permitir?
+          </button>
+        )}
         {data && data.income === 0 && (
           <Link to="/ingresos" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">
             Registra tu estipendio del mes <Icon name="right" className="size-4" />
@@ -111,6 +118,7 @@ export function Home() {
         </button>
       )}
 
+      <AffordSheet open={afford} onClose={() => setAfford(false)} />
       <CloseMonthSheet
         month={closing}
         onClose={() => setClosing(null)}

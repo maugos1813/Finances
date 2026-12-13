@@ -3,14 +3,25 @@ import { api, errorMessage } from "../lib/api";
 import { monthLabel, shiftMonth } from "../lib/dates";
 import type { SummaryV2 } from "../lib/types";
 import { ErrorText, Money, Sheet, useAsync } from "./ui";
+import { MonthRecap } from "./MonthRecap";
+import { haptic } from "../lib/feedback";
 
 type Action = "CARRY" | "SAVE" | "NONE";
 
 /** Resumen del mes y qué hacer con lo que sobró. */
 export function CloseMonthSheet({ month, onClose, onDone }: { month: string | null; onClose: () => void; onDone: () => void }) {
+  // Tras cerrar se muestra el repaso del mes; al salir de la hoja se refresca la pantalla
+  const [finished, setFinished] = useState<string | null>(null);
+  const done = finished !== null && finished === month;
   return (
-    <Sheet open={month !== null} onClose={onClose} title={month ? `Cerrar ${monthLabel(month).toLowerCase()}` : ""}>
-      {month && <CloseBody key={month} month={month} onDone={onDone} />}
+    <Sheet open={month !== null} onClose={done ? () => { setFinished(null); onDone(); } : onClose} title={month ? (done ? "Tu mes en resumen" : `Cerrar ${monthLabel(month).toLowerCase()}`) : ""}>
+      {month && done && (
+        <div className="space-y-4">
+          <MonthRecap month={month} fresh />
+          <button className="btn btn-primary w-full py-3.5" onClick={() => { setFinished(null); onDone(); }}>Listo</button>
+        </div>
+      )}
+      {month && !done && <CloseBody key={month} month={month} onDone={() => { haptic("success"); setFinished(month); }} />}
     </Sheet>
   );
 }

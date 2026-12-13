@@ -37,7 +37,7 @@ function Row({ icon, label, value, onClick, to, onNavigate, right }: {
   return <div className={cls}>{inner}</div>;
 }
 
-type Panel = "profile" | "currency" | "theme" | "privacy" | "passkeys" | "categories" | "delete" | null;
+type Panel = "profile" | "currency" | "theme" | "privacy" | "passkeys" | "categories" | "delete" | "quick" | null;
 
 /** Panel lateral de la cuenta: una lista simple; cada opción abre su propia hoja. */
 export function AccountPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -148,6 +148,7 @@ export function AccountPanel({ open, onClose }: { open: boolean; onClose: () => 
             <p className="mb-1 text-[15px] text-zinc-500">Finanzas</p>
             <Row icon="grid" label="Categorías" onClick={() => setPanel("categories")} />
             <Row icon="calendar" label="Historial anual" to="/historial" onNavigate={onClose} />
+            {isNative && <Row icon="bolt" label="Registro rápido" value="Apple Pay y Siri" onClick={() => setPanel("quick")} />}
             <Row icon="coins" label="Moneda" value={user?.currency} onClick={() => setPanel("currency")} />
           </section>
 
@@ -251,6 +252,10 @@ export function AccountPanel({ open, onClose }: { open: boolean; onClose: () => 
         )}
       </Sheet>
 
+      <Sheet open={sheet("quick")} onClose={closeSheet} title="Registro rápido">
+        <QuickSetup />
+      </Sheet>
+
       <Sheet open={sheet("categories")} onClose={closeSheet} title="Categorías">
         <CategoryManager />
       </Sheet>
@@ -305,5 +310,39 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
       <ErrorText>{error}</ErrorText>
       <button className="btn w-full bg-red-600 py-3.5 text-white" disabled={busy}>{busy ? "Eliminando…" : "Eliminar mi cuenta para siempre"}</button>
     </form>
+  );
+}
+
+/** Cómo anotar gastos sin escribir: Apple Pay (automatización de Atajos), Siri y el widget de bloqueo. */
+function QuickSetup() {
+  const steps = [
+    "Abre la app Atajos y ve a la pestaña «Automatización».",
+    "Toca «+», elige «Transacción» y marca tus tarjetas de Wallet. Elige «Ejecutar inmediatamente».",
+    "Toca «Siguiente», luego «Nueva automatización en blanco», y añade la acción «Registrar gasto» de Finanzas.",
+    "Toca «Importe», elige «Entrada del atajo» y después su propiedad «Importe». Haz lo mismo en «Comercio» con la propiedad «Comercio».",
+  ];
+  return (
+    <div className="space-y-5 text-sm">
+      <section>
+        <p className="font-medium">Cada pago con Apple Pay, anotado</p>
+        <p className="mt-1 text-zinc-500">Al pagar con el iPhone se abre Finanzas con el importe y el comercio ya puestos. La categoría se sugiere según dónde compraste antes: solo confirmas.</p>
+        <ol className="mt-3 space-y-2">
+          {steps.map((s, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white">{i + 1}</span>
+              <span className="pt-0.5">{s}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section>
+        <p className="font-medium">Con la voz</p>
+        <p className="mt-1 text-zinc-500">Di «Oye Siri, registrar gasto en Finanzas» y se abre el formulario.</p>
+      </section>
+      <section>
+        <p className="font-medium">Desde la pantalla de bloqueo</p>
+        <p className="mt-1 text-zinc-500">Mantén pulsada la pantalla de bloqueo, toca «Personalizar» y añade el widget «Nuevo gasto» de Finanzas.</p>
+      </section>
+    </div>
   );
 }

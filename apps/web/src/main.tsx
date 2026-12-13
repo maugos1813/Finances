@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { currentMonth } from "./lib/dates";
 import { isNative } from "./lib/native";
+import { parseAmount, quickLink } from "./lib/quickAdd";
+import { fractionDigits } from "./lib/money";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -35,19 +37,34 @@ function Router() {
       const url = new URL(raw);
       if (url.protocol !== "finanzaswidget:") return;
       setMonth(currentMonth());
-      const category = url.searchParams.get("categoria");
-      if (url.host === "gasto" && category) navigate("/gastos", { state: { widgetCategory: category } });
-      else if (url.host === "presupuestos") navigate("/presupuesto");
+      // gasto?categoria=…&importe=…&comercio=… (widget, Siri o la automatización de Wallet en Atajos)
+      if (url.host === "gasto") {
+        const digits = fractionDigits(user?.currency ?? "EUR");
+        navigate("/gastos", {
+          state: {
+            widgetCategory: url.searchParams.get("categoria") ?? "",
+            widgetAmount: parseAmount(url.searchParams.get("importe"), digits),
+            widgetNote: url.searchParams.get("comercio") ?? "",
+          },
+        });
+      } else if (url.host === "presupuestos") navigate("/presupuesto");
     }
+    const takePending = () => void quickLink.take().then(r => { if (r.url) open(r.url); }).catch(() => {});
     const listener = App.addListener("appUrlOpen", event => open(event.url));
+    const pending = quickLink.addListener("pending", takePending);
+    const resumed = App.addListener("appStateChange", ({ isActive }) => { if (isActive) takePending(); });
+    takePending();
     if (!launchHandled) void App.getLaunchUrl().then(result => {
       if (active && !launchHandled) {
         launchHandled = true;
         if (result) open(result.url);
       }
     });
-    return () => { active = false; void listener.then(l => l.remove()); };
-  }, [user?.id, setMonth, navigate]);
+    return () => {
+      active = false;
+      for (const l of [listener, pending, resumed]) void l.then(x => x.remove());
+    };
+  }, [user?.id, user?.currency, setMonth, navigate]);
   const { pathname } = useLocation();
   if (pathname === "/privacidad") return <Privacy />;
   if (loading || bootError) return <Splash error={bootError && !loading} onRetry={retry} />;

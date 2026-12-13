@@ -31,11 +31,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Para fotografiar el comprobante de pago de tu diezmo.</string>
+	<string>Para fotografiar tickets y comprobantes de pago.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Usamos Face ID para que entres a tus finanzas sin escribir tu contraseña.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Para elegir de tus fotos el comprobante de pago de tu diezmo.</string>
+	<string>Para elegir de tus fotos un ticket o un comprobante de pago.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

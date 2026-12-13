@@ -17,6 +17,8 @@ final class FinanzasBridgeViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(BudgetWidgetPlugin())
         bridge?.registerPluginInstance(FeedbackPlugin())
+        bridge?.registerPluginInstance(QuickLinkPlugin())
+        bridge?.registerPluginInstance(ReceiptScannerPlugin())
         guard let scrollView = webView?.scrollView else { return }
         scrollView.bounces = false
         scrollView.alwaysBounceVertical = false

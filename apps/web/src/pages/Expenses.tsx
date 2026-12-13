@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../lib/api";
 import { useApp } from "../lib/app";
 import { defaultDateFor, isoDay, monthLabel, shortDate } from "../lib/dates";
@@ -12,6 +12,9 @@ import { CategoryPicker } from "../components/Categories";
 import { useCategories } from "../lib/categories";
 import { haptic, toast } from "../lib/feedback";
 import { formatMoney } from "../lib/money";
+import { suggestCategory } from "../lib/quickAdd";
+import { isNative } from "../lib/native";
+import { TicketScanSheet } from "../components/TicketScan";
 
 export const TITHE_CATEGORY = "Diezmo";
 
@@ -27,12 +30,16 @@ export function Expenses() {
   const navigate = useNavigate();
   const [preset, setPreset] = useState("");
   const [presetAmount, setPresetAmount] = useState(0);
+  const [presetNote, setPresetNote] = useState("");
+  const [scanning, setScanning] = useState(false);
   useEffect(() => {
     const category = location.state?.widgetCategory;
     if (typeof category !== "string") return;
     setPreset(category);
     const amount = location.state?.widgetAmount;
     setPresetAmount(typeof amount === "number" && amount > 0 ? amount : 0);
+    const note = location.state?.widgetNote;
+    setPresetNote(typeof note === "string" ? note.slice(0, 300) : "");
     setEditing("new");
     navigate(location.pathname, { replace: true, state: null });
   }, [location, navigate]);
@@ -47,6 +54,11 @@ export function Expenses() {
         <h1 className="text-2xl font-semibold tracking-tight">Gastos</h1>
         <div className="flex items-center gap-1">
           {total > 0 && !searching && <Money value={total} className="text-sm text-zinc-500" />}
+          {isNative && !closed && !searching && (
+            <button className="rounded-full p-2 text-zinc-500" onClick={() => setScanning(true)} aria-label="Escanear ticket">
+              <Icon name="scan" className="size-5" />
+            </button>
+          )}
           <button className={`rounded-full p-2 ${searching ? "bg-zinc-200 dark:bg-zinc-800" : "text-zinc-500"}`} onClick={() => setSearching((s) => !s)} aria-label={searching ? "Cerrar búsqueda" : "Buscar gastos"}>
             <Icon name={searching ? "x" : "search"} className="size-5" />
           </button>
@@ -77,13 +89,15 @@ export function Expenses() {
         </section>
       ))}
 
-      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setPresetAmount(0); setEditing("new"); }} />}
+      {!closed && <Fab label="Gasto" onClick={() => { setPreset(""); setPresetAmount(0); setPresetNote(""); setEditing("new"); }} />}
+      <TicketScanSheet open={scanning} month={month} onClose={() => setScanning(false)} onSaved={() => { setScanning(false); reload(); }} />
       <Sheet open={!closed && editing !== null} onClose={() => setEditing(null)} title={editing && editing !== "new" ? "Editar gasto" : "Nuevo gasto"}>
         {editing !== null && (
           <ExpenseForm
-            key={editing === "new" ? preset : editing.id}
+            key={editing === "new" ? `${preset}|${presetAmount}|${presetNote}` : editing.id}
             preset={preset}
             presetAmount={presetAmount}
+            presetNote={presetNote}
             editing={editing === "new" ? null : editing}
             defaultDate={defaultDateFor(month)}
             month={month}
@@ -142,16 +156,32 @@ function ExpenseRow({ expense: e, fresh, locked, onEdit, onChange }: { expense: 
   );
 }
 
-function ExpenseForm({ preset, presetAmount = 0, editing, defaultDate, month, onSaved }: { preset: string; presetAmount?: number; editing: Expense | null; defaultDate: string; month: string; onSaved: (id?: string) => void }) {
+function ExpenseForm({ preset, presetAmount = 0, presetNote = "", editing, defaultDate, month, onSaved }: { preset: string; presetAmount?: number; presetNote?: string; editing: Expense | null; defaultDate: string; month: string; onSaved: (id?: string) => void }) {
   const { version } = useCategories();
   const { user } = useApp();
   const budgets = useAsync(() => api.get<Budgets>("/budgets", { params: { month } }).then((r) => r.data), [month, version]);
   const [amount, setAmount] = useState(editing?.amount ?? presetAmount);
   const [category, setCategory] = useState(editing?.category ?? preset);
-  const [note, setNote] = useState(editing?.note ?? "");
+  const [note, setNote] = useState(editing?.note ?? presetNote);
   const [date, setDate] = useState(editing ? isoDay(editing.date) : defaultDate);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [suggested, setSuggested] = useState(false);
+  const touched = useRef(false);
+
+  // Gasto que llega de Apple Pay / Siri con el comercio: sugiere la categoría que usaste antes ahí.
+  useEffect(() => {
+    if (editing || preset || !presetNote) return;
+    let alive = true;
+    suggestCategory(presetNote, fractionDigits(user?.currency ?? "EUR"))
+      .then((c) => {
+        if (!alive || !c || touched.current) return;
+        setCategory(c);
+        setSuggested(true);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [editing, preset, presetNote, user?.currency]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -195,7 +225,8 @@ function ExpenseForm({ preset, presetAmount = 0, editing, defaultDate, month, on
     <form onSubmit={submit} className="space-y-4">
       <AmountInput value={amount} onChange={setAmount} autoFocus={!editing} />
       <div>
-        <CategoryPicker value={category} onChange={setCategory} />
+        <CategoryPicker value={category} onChange={(c) => { touched.current = true; setCategory(c); setSuggested(false); }} />
+        {suggested && category && <p className="mt-2 text-xs text-zinc-500">Sugerida porque antes anotaste «{presetNote}» en {category}.</p>}
         <BudgetHint budgets={budgets.data} category={category} adding={amount - (editing?.category === category ? editing.amount : 0)} />
       </div>
       <input className="field" placeholder="Nota (opcional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />

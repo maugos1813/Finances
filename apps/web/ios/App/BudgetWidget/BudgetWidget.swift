@@ -266,12 +266,64 @@ struct BudgetView: View {
     }
 }
 
-@main
 struct DailyBudgetWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "DailyBudget", intent: ChooseBudget.self, provider: BudgetProvider()) { BudgetView(entry: $0) }
             .configurationDisplayName("Presupuesto diario")
             .description("Consulta cuánto puedes gastar hoy en la categoría que elijas. En tamaño grande, elige una categoría por fila.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
+/// Pantalla de bloqueo: un toque y se abre «Nuevo gasto».
+struct QuickExpenseEntry: TimelineEntry { let date: Date }
+
+struct QuickExpenseProvider: TimelineProvider {
+    func placeholder(in context: Context) -> QuickExpenseEntry { QuickExpenseEntry(date: .now) }
+    func getSnapshot(in context: Context, completion: @escaping (QuickExpenseEntry) -> Void) { completion(QuickExpenseEntry(date: .now)) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<QuickExpenseEntry>) -> Void) {
+        completion(Timeline(entries: [QuickExpenseEntry(date: .now)], policy: .never))
+    }
+}
+
+struct QuickExpenseView: View {
+    @Environment(\.widgetFamily) var family
+    var body: some View {
+        Group {
+            if family == .accessoryRectangular {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus.circle.fill").font(.title)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Nuevo gasto").font(.headline)
+                        Text("Finanzas").font(.caption)
+                    }
+                    Spacer(minLength: 0)
+                }
+            } else {
+                ZStack {
+                    AccessoryWidgetBackground()
+                    Image(systemName: "plus").font(.title2.weight(.bold))
+                }
+            }
+        }
+        .widgetURL(URL(string: "finanzaswidget://gasto"))
+        .containerBackground(.clear, for: .widget)
+    }
+}
+
+struct QuickExpenseWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "QuickExpense", provider: QuickExpenseProvider()) { _ in QuickExpenseView() }
+            .configurationDisplayName("Nuevo gasto")
+            .description("Anota un gasto con un toque desde la pantalla de bloqueo.")
+            .supportedFamilies([.accessoryCircular, .accessoryRectangular])
+    }
+}
+
+@main
+struct FinanzasWidgets: WidgetBundle {
+    var body: some Widget {
+        DailyBudgetWidget()
+        QuickExpenseWidget()
     }
 }
